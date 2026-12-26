@@ -584,6 +584,17 @@ test('sharing works from a website, where the QR code holds the same link', opts
   } finally { server.closeAllConnections(); server.close(); }
 });
 
+test('search engines and AI crawlers are told to stay away', () => {
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const head = page.slice(0, page.indexOf('</head>'));
+  const rules = head.match(/<meta name="robots" content="([^"]+)">/)?.[1].split(/,\s*/) ?? [];
+  for (const rule of ['noindex', 'nofollow', 'noarchive', 'nosnippet', 'noimageindex', 'noai', 'noimageai']) assert.ok(rules.includes(rule), rule);
+  const robots = readFileSync(new URL('../robots.txt', import.meta.url), 'utf8').replace(/^#.*\n/gm, '');
+  const groups = robots.trim().split(/\n\s*\n/);
+  for (const group of groups) assert.match(group, /^(User-agent: \S+\n)+Disallow: \/$/);
+  for (const agent of ['*', 'GPTBot', 'ClaudeBot', 'Google-Extended', 'CCBot', 'PerplexityBot']) assert.ok(robots.includes(`User-agent: ${agent}\n`), agent);
+});
+
 if (process.env.SHOTS) test('screenshots', { timeout: 40000 }, async () => {
   await js(`localStorage.setItem('survivor51', JSON.stringify({ order: ['devin-way','alexis-levine'], notes: { 'devin-way': 'Sample note: plays quietly, watch his alliances' }, general: '' }))`);
   await reload();

@@ -1,0 +1,39 @@
+# Asks every crawler to stay away. Following this file is voluntary.
+# Crawlers read it only at the top of a domain, such as https://example.com/robots.txt.
+# If the site is in a subfolder, the robots tag in index.html still applies.
+
+User-agent: *
+Disallow: /
+
+# AI crawlers and agents, named because some look only for their own name.
+User-agent: GPTBot
+User-agent: ChatGPT-User
+User-agent: OAI-SearchBot
+User-agent: ClaudeBot
+User-agent: Claude-User
+User-agent: Claude-SearchBot
+User-agent: anthropic-ai
+User-agent: Google-Extended
+User-agent: Google-CloudVertexBot
+User-agent: GoogleOther
+User-agent: Applebot-Extended
+User-agent: Meta-ExternalAgent
+User-agent: Meta-ExternalFetcher
+User-agent: FacebookBot
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: CCBot
+User-agent: Bytespider
+User-agent: Amazonbot
+User-agent: cohere-ai
+User-agent: cohere-training-data-crawler
+User-agent: MistralAI-User
+User-agent: DuckAssistBot
+User-agent: YouBot
+User-agent: Diffbot
+User-agent: ImagesiftBot
+User-agent: Omgilibot
+User-agent: AI2Bot
+User-agent: PetalBot
+User-agent: Timpibot
+Disallow: /
