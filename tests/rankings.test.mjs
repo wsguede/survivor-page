@@ -41,12 +41,19 @@ async function type(selector, text) {
 }
 
 // Saves the given rankings, exports them through the page, and returns the PNG file.
-async function exportPng(saved, withNotes, season = 51) {
+async function exportPng(saved, withNotes, season = 51, { alliances = false, qr = false } = {}) {
   await js(`localStorage.setItem('survivor${season}', ${JSON.stringify(JSON.stringify(saved))})`);
   await reload();
   const file = join(profile, `survivor-${season}-rankings.png`);
   rmSync(file, { force: true });
-  await js(`document.querySelector('#export-notes').checked = ${withNotes}; document.querySelector('#export-png').click()`);
+  await js(`(() => {
+    document.querySelector('#share').click();
+    for (const [id, on] of [['share-notes', ${withNotes}], ['share-alliances', ${alliances}], ['export-qr', ${qr}]]) {
+      const box = document.getElementById(id);
+      if (box.checked !== on) box.click();
+    }
+    document.querySelector('#export-png').click();
+  })()`);
   for (let i = 0; i < 100 && !existsSync(file); i++) await new Promise(r => setTimeout(r, 50));
   assert.ok(existsSync(file), 'no PNG downloaded: ' + await js(`document.querySelector('#export-status').textContent`));
   const png = readFileSync(file);
@@ -175,7 +182,75 @@ test('notes are exported only when chosen', opts, async () => {
   const included = await exportPng(notes, true);
   assert.ok(plain.png.equals(left.png), 'notes must not appear when the box is clear');
   assert.ok(included.height > plain.height);
-  assert.equal(await js(`document.querySelector('#export-notes').defaultChecked`), false);
+});
+
+test('PNG export is in the share window', opts, async () => {
+  assert.equal(await js(`document.querySelector('#export-png').checkVisibility()`), false);
+  await click('#share');
+  assert.ok(await js(`document.querySelector('#share-dialog #export-png').checkVisibility()`));
+  assert.equal(await js(`document.querySelectorAll('#export-notes').length`), 0, 'one set of choices for the link and the PNG');
+});
+
+test('alliances are exported only when chosen', opts, async () => {
+  const list = { alliances: [{ name: 'Allies '.repeat(30), color: 2, members: ['devin-way', 'ana-sani'] }, { name: '', color: 1, members: ['devin-way'] }] };
+  const plain = await exportPng({}, false);
+  const left = await exportPng(list, false);
+  const included = await exportPng(list, false, 51, { alliances: true });
+  assert.ok(plain.png.equals(left.png), 'alliances must not appear when the box is clear');
+  assert.ok(included.height > plain.height);
+  const colors = await js(`(async () => {
+    const img = new Image(); img.src = 'data:image/png;base64,${included.png.toString('base64')}'; await img.decode();
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+    const d = x.getImageData(0, 0, img.width, img.height).data, counts = [0, 0];
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i] === 0x1d && d[i + 1] === 0x4e && d[i + 2] === 0xd8) counts[0]++;
+      if (d[i] === 0xc2 && d[i + 1] === 0x41 && d[i + 2] === 0x0c) counts[1]++;
+    }
+    return counts;
+  })()`);
+  assert.ok(colors.every(count => count > 500), `alliance colors in the PNG: ${colors}`);
+});
+
+test('the PNG holds the same QR code as the share window, when chosen', opts, async () => {
+  await js(`localStorage.setItem('survivor-share-address', 'https://example.com/survivor/')`);
+  const list = { notes: { 'devin-way': 'Private note' } };
+  const plain = await exportPng(list, false);
+  const { png, height } = await exportPng(list, false, 51, { qr: true });
+  assert.ok(height > plain.height);
+  if (process.env.SHOTS) {
+    writeFileSync(join(process.env.SHOTS, 'export-qr.png'), png);
+    writeFileSync(join(process.env.SHOTS, 'export-qr.txt'), await js(`document.querySelector('#share-link').value`));
+  }
+  const wrong = await js(`(async () => {
+    const img = new Image(); img.src = 'data:image/png;base64,${png.toString('base64')}'; await img.decode();
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+    // The code is the last white square, centered. Its edge is found from the quiet border.
+    const middle = Math.floor(img.width / 2), white = (px, py) => { const p = x.getImageData(px, py, 1, 1).data; return p[0] === 255 && p[1] === 255 && p[2] === 255; };
+    let bottom = img.height - 1; while (bottom > 0 && !white(middle, bottom)) bottom--;
+    let left = middle; while (white(left - 1, bottom)) left--;
+    let right = middle; while (white(right + 1, bottom)) right++;
+    const side = right - left + 1, top = bottom - side + 1;
+    const qr = document.querySelector('#qr'), q = qr.getContext('2d'), cells = qr.width / 6;
+    if (side % cells) return 'uneven squares: ' + side + ' / ' + cells;
+    let bad = 0;
+    for (let r = 0; r < cells; r++) for (let k = 0; k < cells; k++) {
+      const a = q.getImageData(k * 6 + 3, r * 6 + 3, 1, 1).data[0], b = x.getImageData(left + (k + .5) * side / cells, top + (r + .5) * side / cells, 1, 1).data[0];
+      if (a !== b) bad++;
+    }
+    return bad;
+  })()`);
+  assert.equal(wrong, 0);
+});
+
+test('the QR code choice is off limits when there is no QR code', opts, async () => {
+  await click('#share');
+  await until(`document.querySelector('#share-link').value`, 'no share link');
+  assert.equal(await js(`document.querySelector('#export-qr').disabled`), true);
+  await type('#share-address', 'https://example.com/survivor/');
+  await until(`!document.querySelector('#export-qr').disabled`, 'the choice stays off');
+  assert.equal(await js(`document.querySelector('#export-qr').checked`), false);
 });
 
 test('very long notes still export', opts, async () => {
@@ -633,6 +708,8 @@ if (process.env.SHOTS) test('screenshots', { timeout: 40000 }, async () => {
   await seed(mine);
   await js(`localStorage.setItem('survivor-share-address', 'https://example.com/survivor/')`);
   const link = (await shareLink()).replace('https://example.com/survivor/', PAGE);
+  await exportPng({ ...mine, order: ['devin-way', 'ana-sani'] }, true, 51, { alliances: true, qr: true });
+  writeFileSync(join(process.env.SHOTS, 'export-all.png'), readFileSync(join(profile, 'survivor-51-rankings.png')));
   const shot = async n => writeFileSync(join(process.env.SHOTS, n + '.png'), Buffer.from((await send('Page.captureScreenshot')).data, 'base64'));
   for (const [n, w, h] of [['share-desktop', 1440, 1000], ['share-phone', 390, 844]]) { await size(w, h); await shot(n); }
   await openShared(link);
