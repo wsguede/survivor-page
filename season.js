@@ -106,26 +106,31 @@ function groupSeasons(seasons, today) {
         el('p', { textContent: 'The cast has not been announced, or has not been added to this page. Rankings, notes and alliances will open here once it is.' })));
       return;
     }
-    document.querySelector('footer').textContent = season.credit;
-    const jumps = [];
-    for (const tribe of season.tribes) {
-      const id = `tribe-${tribe.id}`;
-      jumps.push(paint(el('a', { className: 'to-tribe', href: `#${id}`, textContent: tribe.name }), tribe));
-      const section = paint(el('section', { id },
-        el('header', { className: 'tribe' }, el('h2', { textContent: tribe.name }), el('p', { textContent: `${tribe.players.length} castaways` })),
-        el('ul', { className: 'grid' }, ...tribe.players.map(p => card(p, tribe)))), tribe);
-      section.setAttribute('aria-label', tribe.name);
-      main.append(section);
-    }
-    for (const [view, text] of [['ranking-view', 'My rankings'], ['alliance-view', 'Alliances']]) {
+    document.querySelector('#credit').textContent = season.credit;
+    for (const [view, text] of [['ranking-view', 'My rankings'], ['alliance-view', 'Alliances'], ['tribe-view', 'Tribes'], ['episode-view', 'Episodes']]) {
       const link = el('a', { className: 'jump', href: '#rankings', textContent: text });
       link.dataset.view = view;
-      jumps.push(link);
+      nav.append(link);
     }
-    nav.append(...jumps);
+    showGroups(season.tribes.map(t => ({ id: `tribe-${t.id}`, name: t.name, color: t.color, note: `${t.players.length} castaways`, cards: t.players.map(p => card(p, t)) })));
   }
 
+  // Shows the cards in titled sections, with a link to each. Also used by episodes.js, when tribes change.
+  function showGroups(shown) {
+    document.querySelectorAll('nav .to-tribe').forEach(link => link.remove());
+    document.querySelector('nav').prepend(...shown.map(g => paint(el('a', { className: 'to-tribe', href: `#${g.id}`, textContent: g.name }), g)));
+    document.querySelector('main').replaceChildren(...shown.map(g => {
+      const section = paint(el('section', { id: g.id },
+        el('header', { className: 'tribe' }, el('h2', { textContent: g.name }), el('p', { textContent: g.note })),
+        el('ul', { className: 'grid' }, ...g.cards)), g);
+      section.setAttribute('aria-label', g.name);
+      return section;
+    }));
+  }
+
+  window.Cast = { paint, showGroups };
   buildPicker();
+  document.querySelector('#version').textContent = `Version: ${document.querySelector('meta[name="version"]').content}`;
   // The page's load event waits for these scripts.
   const data = el('script', { src: `${folder}/cast.js` });
   data.onerror = () => {
@@ -137,7 +142,7 @@ function groupSeasons(seasons, today) {
     buildCast(window.SEASON);
     if (chosen.players) {
       window.SHARED = await readShare();
-      const scripts = ['rankings.js', 'export.js', 'qrcode.js', 'share.js'].map(src => el('script', { src, async: false }));
+      const scripts = ['progress.js', 'rankings.js', 'episodes.js', 'export.js', 'qrcode.js', 'share.js'].map(src => el('script', { src, async: false }));
       const done = Promise.all(scripts.map(s => new Promise(resolve => { s.onload = s.onerror = resolve; })));
       document.body.append(...scripts);
       await done;

@@ -1,6 +1,6 @@
 // Sharing: makes a link and QR code for this list, and imports a list that someone shared.
 (() => {
-  const { SEASON, SHARED, Rankings } = window;
+  const { SEASON, SHARED, Rankings, Progress } = window;
   const $ = selector => document.querySelector(selector);
   const ADDRESS_KEY = 'survivor-share-address';
   // Longer links make a QR code too fine for most phone cameras.
@@ -22,12 +22,28 @@
       $('#import').hidden = true;
       return;
     }
-    const parts = ['order', SHARED.notes && 'notes', SHARED.alliances && 'alliances'].filter(Boolean);
+    const parts = ['order', SHARED.notes && 'notes', SHARED.alliances && 'alliances', SHARED.progress && 'episode results'].filter(Boolean);
     const named = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0];
     $('#shared-title').textContent = 'Shared list, view only';
     $('#shared-text').textContent = `This link includes: ${named}. Your own list has not changed.`;
     $('#import').textContent = `Import to my ${SEASON.title} list`;
     $('#import-question').textContent = `You already have a list for this season. Replace your ${named}? You cannot undo this.`;
+
+    // Locked notes and alliances that the link leaves out are kept, episode by episode.
+    const own = Progress.read(Rankings.saved()?.progress, Rankings.players, notes => notes ?? {}, alliances => alliances ?? []).episodes;
+    const shared = Rankings.current().progress;
+    if (SHARED.progress && own.length > shared.episodes.length) {
+      $('#import-question').textContent += ` Your locked notes and alliances from after episode ${shared.episodes.length} would be deleted.`;
+    }
+    const mergeProgress = () => ({
+      ...shared,
+      episodes: shared.episodes.map((e, i) => ({
+        out: e.out,
+        dnf: e.dnf,
+        notes: SHARED.notes ? e.notes : own[i]?.notes ?? {},
+        alliances: SHARED.alliances ? e.alliances : own[i]?.alliances ?? [],
+      })),
+    });
 
     const ask = asking => {
       $('#import-ask').hidden = !asking;
@@ -35,7 +51,7 @@
     };
     const importList = () => {
       const { order, notes, general, alliances } = Rankings.current();
-      const list = { ...Rankings.saved(), order, ...SHARED.notes && { notes, general }, ...SHARED.alliances && { alliances } };
+      const list = { ...Rankings.saved(), order, ...SHARED.notes && { notes, general }, ...SHARED.alliances && { alliances }, ...SHARED.progress && { progress: mergeProgress() } };
       if (store(Rankings.key, JSON.stringify(list))) location.href = `?season=${SEASON.number}`;
       else $('#shared-text').textContent = 'Not imported: this browser is blocking storage.';
     };
@@ -96,13 +112,21 @@
 
   async function refresh() {
     const turn = ++latest;
-    const { order, notes, general, alliances } = Rankings.current();
+    const { order, notes, general, alliances, progress } = Rankings.current();
     const list = { season: SEASON.number, order };
     if ($('#share-notes').checked) {
       list.notes = Object.fromEntries(Object.entries(notes).filter(([, text]) => text.trim()));
       list.general = general;
     }
     if ($('#share-alliances').checked) list.alliances = alliances;
+    if ($('#share-episodes').checked && !Progress.isEmpty(progress)) {
+      list.progress = {
+        ...progress,
+        // Picks are not results until the episode ends.
+        open: { out: progress.open.out, dnf: Object.fromEntries(progress.open.out.map(id => [id, progress.open.dnf[id]])) },
+        episodes: progress.episodes.map(e => ({ out: e.out, dnf: e.dnf, ...list.notes && { notes: e.notes }, ...list.alliances && { alliances: e.alliances } })),
+      };
+    }
     const code = await window.ShareCode.encode(list);
     if (turn !== latest) return;
 
@@ -129,7 +153,7 @@
     update();
   });
   $('#share-close').addEventListener('click', () => dialog.close());
-  for (const id of ['#share-notes', '#share-alliances']) $(id).addEventListener('change', update);
+  for (const id of ['#share-notes', '#share-alliances', '#share-episodes']) $(id).addEventListener('change', update);
   address.addEventListener('input', () => { store(ADDRESS_KEY, address.value.trim()); update(); });
   linkBox.addEventListener('focus', () => linkBox.select());
   $('#copy-link').addEventListener('click', async () => {

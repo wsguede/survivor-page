@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- Asks search engines and AI crawlers not to list, copy or train on this page. See robots.txt. -->
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai">
+<!-- tools/build.mjs puts the version of the build here. -->
+<meta name="version" content="local copy">
 <title>Survivor cast</title>
 <style>
 :root{--line:#b8321f;--bg:#f4efe4;--ink:#1d2a2a;--soft:#5a6665;--card:#fffdf8}
@@ -33,6 +35,7 @@ nav .to-tribe,.tribe{background:var(--buff);color:var(--on)}
 .tribe{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 20px;padding:14px 22px;border-radius:8px;margin-bottom:22px}
 h2{font-size:2rem;line-height:1.1;font-weight:800}
 .tribe p{font-weight:600}
+.tribe h2,.to-tribe{min-width:0;overflow-wrap:anywhere}
 .grid{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:22px}
 .card{position:relative;background:var(--card);border-radius:8px;overflow:hidden;box-shadow:0 1px 3px #1d2a2a2b}
 .card img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;object-position:50% 12%;border-bottom:6px solid var(--buff)}
@@ -121,11 +124,76 @@ nav .jump{background:#fbf5e6;color:#12383a}
 #import-ask .plain{padding:9px 14px;font-size:1rem}
 #own-list{color:inherit;font-weight:700}
 .view-only .handle,.view-only #share,.view-only #new-alliance,.view-only .delete-alliance,.view-only .edit-members{display:none}
-.view-only .rank-row{cursor:default}
+.order-locked .handle{display:none}
+.view-only .rank-row,.order-locked .rank-row{cursor:default}
 .view-only .members{margin-bottom:0}
 .view-only section{scroll-margin-top:90px}
 .view-only #rankings{top:90px;max-height:calc(100vh - 90px);scroll-margin-top:90px}
 .general{display:block;margin:22px 0 6px;font-weight:800}
+#rankings .views{grid-template-columns:repeat(4,auto)}
+#rankings .views button{padding:10px 4px;font-size:.95rem}
+.out-flag{position:absolute;top:10px;right:10px;padding:7px 10px;border-radius:6px;background:var(--line);color:#fff;font-size:.95rem;font-weight:800;line-height:1.2;box-shadow:0 1px 4px #0006}
+.out-flag.winner{background:#ffe9b8;color:var(--ink)}
+.dnf-button{position:absolute;top:10px;right:10px;min-height:34px;padding:6px 10px;border:0;border-radius:6px;background:#0d2b2dd9;color:#fbf5e6;font:inherit;font-size:.88rem;font-weight:800;line-height:1;cursor:pointer;box-shadow:0 1px 4px #0006}
+.dnf-button:hover{background:var(--line)}
+.dnf-button:focus-visible{outline:3px solid #fff;outline-offset:1px;box-shadow:0 0 0 6px #12383a}
+.dnf-form{margin:8px 0 12px}
+.dnf-form textarea{display:block;width:100%;resize:vertical;border:1px solid #1d2a2a55;border-radius:5px;background:#fff;color:var(--ink);font:inherit;font-size:.95rem;padding:8px 10px}
+.dnf-buttons{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.info :is(textarea,button):focus-visible{outline:2px solid #12383a;outline-offset:1px}
+.gone{margin-top:10px;font-weight:600;overflow-wrap:anywhere;white-space:pre-wrap}
+.card.out img{filter:grayscale(1);opacity:.75}
+.out-line,.win-line{margin-top:6px;font-weight:700;font-size:.92rem}
+.out-line,.rank-out{color:var(--line)}
+.idols{position:relative;height:0}
+.idols>div{position:absolute;right:8px;bottom:13px;left:8px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px}
+.idol{display:grid;place-items:center;flex:none;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:#0d2b2dd9;color:#fbf5e6;box-shadow:0 1px 4px #0006}
+button.idol{cursor:pointer}
+button.idol:hover{background:#1d5154}
+button.idol:focus-visible{outline:3px solid #fff;outline-offset:1px;box-shadow:0 0 0 6px #12383a}
+.idol:disabled{opacity:.5;cursor:default}
+.idol svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.idol.empty svg{stroke-dasharray:2.4 2.2}
+.idol.filled svg{fill:#f5b916;stroke:#3d2500}
+.rank-idols{display:flex;flex-wrap:wrap;gap:3px;margin:3px 0 1px}
+.rank-idols .idol{width:22px;height:22px;box-shadow:none}
+.rank-idols svg{width:17px;height:17px}
+.rank-out{display:block;font-size:.84rem;font-weight:700}
+#ranking>.out .rank-row img,.member.out img{filter:grayscale(1);opacity:.7}
+#ranking>.out strong,.member.out{color:var(--soft)}
+.history{margin-top:12px;font-size:.92rem;overflow-wrap:anywhere}
+#ranking .history{margin:0 12px 12px}
+.history summary,#past-episodes summary{cursor:pointer;font-weight:700}
+.history strong{display:block;margin-top:8px}
+.history p,#past-episodes p{white-space:pre-wrap;overflow-wrap:anywhere}
+.box{background:var(--card);border-radius:6px;padding:14px;margin-top:14px;box-shadow:0 1px 3px #1d2a2a2b}
+.box h3{font-size:1.15rem;font-weight:800}
+.box .hint{margin:4px 0 0}
+#episode-view .picker,#tribe-view .picker{margin:12px 0}
+#episode-view .picker [aria-pressed=true],#tribe-view .picker [aria-pressed=true]{background:var(--pick,var(--line));border-color:var(--pick,var(--line));color:var(--pick-text,#fff)}
+#episode-view .out-order,.counters{list-style:none;padding:0;margin:10px 0;display:grid;gap:8px}
+.out-order li{font-weight:600}
+.out-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.out-top label{display:flex;align-items:center;gap:7px;cursor:pointer}
+.out-top [type=checkbox]{width:18px;height:18px;accent-color:#12383a}
+.out-order textarea{margin-top:6px;font-weight:400}
+.dnf-line{margin-top:6px;font-size:.92rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.main-button{border:0;border-radius:6px;background:#12383a;color:#fbf5e6;font:inherit;font-weight:700;padding:9px 16px;cursor:pointer}
+.main-button:hover{background:#1d5154}
+.tribe-edit{border-top:6px solid var(--buff)}
+.tribe-edit .picker{--pick:var(--buff);--pick-text:var(--on)}
+.tribe-top{display:flex;gap:8px}
+.tribe-name{flex:1;min-width:0;border:1px solid #1d2a2a40;border-radius:5px;background:#fff;color:var(--ink);font:inherit;font-weight:800;padding:6px 10px}
+.tribe-color{width:42px;height:38px;padding:2px;border:1px solid #1d2a2a40;border-radius:5px;background:#fff;cursor:pointer}
+.wins{display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:600}
+.wins .label{flex:1;min-width:0;display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+.wins img{width:32px;height:32px;border-radius:50%;object-fit:cover;object-position:50% 12%}
+.wins button{width:38px;height:38px;padding:0;font-size:1.2rem}
+.win-count{min-width:1.6em;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}
+.box-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+#past-episodes details{padding:8px 0;border-top:1px solid #1d2a2a22}
+#past-episodes h4{margin-top:10px;font-size:.95rem}
+#episode-status:not(:empty),#tribe-status:not(:empty){margin-top:12px;font-weight:600}
 [hidden]{display:none!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .card-note{display:block;width:100%;margin-top:12px;padding:8px 10px;border:1px solid #1d2a2a40;border-radius:5px;background:#fff;color:var(--ink);font:inherit;font-size:.95rem;resize:none;overflow:hidden}
@@ -133,7 +201,7 @@ nav .jump{background:#fbf5e6;color:#12383a}
 .card-note:focus-visible{outline:2px solid #12383a;outline-offset:1px}
 footer{text-align:center;padding:0 24px 40px;color:var(--soft);font-size:.88rem}
 @media(max-width:960px){#shared-banner{position:static}.view-only section,.view-only #rankings{scroll-margin-top:0}.layout{grid-template-columns:minmax(0,1fr)}#rankings,.view-only #rankings{position:static;max-height:none;overflow:visible;padding:0 24px 48px}}
-@media(max-width:520px){.grid{grid-template-columns:1fr 1fr;gap:12px}main,#rankings{padding-inline:14px}.info{padding:10px 12px 14px}}
+@media(max-width:520px){.grid{grid-template-columns:1fr 1fr;gap:12px}main,#rankings{padding-inline:14px}.info{padding:10px 12px 14px}.idols>div{right:5px;left:5px;gap:4px}.idol{width:34px;height:34px}.dnf-button{right:6px}.out-flag{right:6px;padding:6px 7px;font-size:.84rem}.badge{left:6px}}
 </style>
 </head>
 <body>
@@ -163,6 +231,8 @@ footer{text-align:center;padding:0 24px 40px;color:var(--soft);font-size:.88rem}
   <div class="views">
     <button type="button" data-view="ranking-view" aria-pressed="true">My rankings</button>
     <button type="button" data-view="alliance-view" aria-pressed="false">Alliances</button>
+    <button type="button" data-view="tribe-view" aria-pressed="false">Tribes</button>
+    <button type="button" data-view="episode-view" aria-pressed="false">Episodes</button>
   </div>
   <div class="status-row">
     <p class="hint" id="save-status" role="status">Saved in this browser</p>
@@ -170,6 +240,7 @@ footer{text-align:center;padding:0 24px 40px;color:var(--soft);font-size:.88rem}
   </div>
   <div class="view" id="ranking-view">
   <h2 class="sr">My rankings</h2>
+  <p class="hint" id="order-lock" hidden>The order is locked, because episode 1 has ended. You can still write notes.</p>
   <ol id="ranking"></ol>
   <p id="rank-live" class="sr" aria-live="polite"></p>
   <label class="general" for="general-notes">General notes</label>
@@ -181,9 +252,19 @@ footer{text-align:center;padding:0 24px 40px;color:var(--soft);font-size:.88rem}
     <p id="undo" role="status"></p>
     <ul id="alliances"></ul>
   </div>
+  <div class="view" id="tribe-view" hidden>
+    <h2 class="sr">Tribes</h2>
+    <p id="tribe-status" role="status"></p>
+    <div id="tribe-boxes"></div>
+  </div>
+  <div class="view" id="episode-view" hidden>
+    <h2 class="sr">Episodes</h2>
+    <p id="episode-status" role="status"></p>
+    <div id="episode-boxes"></div>
+  </div>
 </aside>
 </div>
-<footer></footer>
+<footer><p id="credit"></p><p id="version"></p></footer>
 <dialog id="share-dialog" aria-labelledby="share-h">
   <h2 id="share-h">Share my list</h2>
   <p>Send a link or a picture of your list as it is now. People who open the link can view your list, but cannot change it.</p>
@@ -192,6 +273,7 @@ footer{text-align:center;padding:0 24px 40px;color:var(--soft);font-size:.88rem}
     <label><input type="checkbox" checked disabled> Order</label>
     <label><input type="checkbox" id="share-notes" checked autocomplete="off"> Notes</label>
     <label><input type="checkbox" id="share-alliances" checked autocomplete="off"> Alliances</label>
+    <label><input type="checkbox" id="share-episodes" checked autocomplete="off"> Episode results (spoilers)</label>
   </fieldset>
   <div id="share-file">
     <label for="share-address">Web address of this page</label>
@@ -211,6 +293,8 @@ footer{text-align:center;padding:0 24px 40px;color:var(--soft);font-size:.88rem}
   </div>
   <button type="button" class="plain" id="share-close">Close</button>
 </dialog>
+<p id="idol-live" class="sr" role="status"></p>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><symbol id="idol-shape" viewBox="0 0 24 24"><path d="M6 8 4.5 2.5 9 5l3-3.5L15 5l4.5-2.5L18 8v8c0 3.5-2.5 6-6 6s-6-2.5-6-6zM8 11h2.5M13.5 11H16M12 12v3M9 18h6"/></symbol></svg>
 <noscript>This page needs JavaScript.</noscript>
 <!-- One page serves every season: index.html?season=51. Data is in seasons/<number>/. -->
 <script src="seasons/index.js"></script>
