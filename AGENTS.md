@@ -3,7 +3,7 @@
 A static website for following *Survivor*. Each season has a page with the cast by starting tribe. Visitors rank players, write notes, track alliances, export a picture, and share their list.
 
 - **Live site:** <https://survivor.wsguede.com>
-- **Preview of the newest pull request:** <https://survivor-dev.wsguede.com>
+- **Preview of the newest pull request:** <https://dev-survivor-page.wsguede.workers.dev>
 
 There is no framework, package manager, server code or database. The browser loads plain HTML, CSS and JavaScript.
 
@@ -24,7 +24,7 @@ There is no framework, package manager, server code or database. The browser loa
 | `tools/import-season.mjs` | Imports a season from the Survivor Wiki. Needs macOS. |
 | `tools/build.mjs` | Copies the public files to `dist/` |
 | `tools/release.mjs` | Creates the release for a build of `main` |
-| `deploy/`, `wrangler.jsonc` | Cloudflare settings for the preview and the live site |
+| `wrangler.jsonc` | Cloudflare settings for the live site and previews |
 | `tests/` | Tests for the page, build, deploy settings and release notes |
 | `qrcode.js` | Third-party library (MIT). Do not edit. |
 
@@ -95,7 +95,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org), scoped by layer
 | `site` | `index.html`, page scripts, `robots.txt` |
 | `data` | `seasons/` |
 | `tools` | `tools/` |
-| `ci` | `.github/`, `deploy/`, `wrangler.jsonc` |
+| `ci` | `.github/`, `wrangler.jsonc` |
 | `tests` | Test-only changes in `tests/` |
 | `docs` | `AGENTS.md` and other documents |
 
@@ -117,9 +117,9 @@ Commit subjects become the release notes, so write them for someone who uses the
 | Event | What happens |
 | --- | --- |
 | Pull request | Build, test, then deploy to the preview site |
-| Push to `main` | Build, test, deploy to the live site, close the preview, create a release |
+| Push to `main` | Build, test, deploy to the live site, delete the preview, create a release |
 
-- All pull requests share one preview address, which shows the newest build. After a build of `main`, that address returns a 404 until a pull request is next built. To bring back the preview of another open pull request, run its workflow again.
+- All pull requests share one preview, named `dev`, on the same Cloudflare Worker as the live site. It shows the newest build. A build of `main` deletes it, and it stays gone until a pull request is next built. To bring back the preview of another open pull request, run its workflow again.
 - Preview and live site save lists separately, because they have different addresses.
 - Releases use [CalVer](https://calver.org): `vYYYY.MM.DD.N`, where `N` counts the releases on that UTC day. Do not create tags by hand.
 - Deploys need the repository secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`.
