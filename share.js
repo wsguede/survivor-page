@@ -39,6 +39,7 @@
       ...shared,
       episodes: shared.episodes.map((e, i) => ({
         out: e.out,
+        dnf: e.dnf,
         notes: SHARED.notes ? e.notes : own[i]?.notes ?? {},
         alliances: SHARED.alliances ? e.alliances : own[i]?.alliances ?? [],
       })),
@@ -121,7 +122,7 @@
     if ($('#share-episodes').checked && !Progress.isEmpty(progress)) {
       list.progress = {
         ...progress,
-        episodes: progress.episodes.map(e => ({ out: e.out, ...list.notes && { notes: e.notes }, ...list.alliances && { alliances: e.alliances } })),
+        episodes: progress.episodes.map(e => ({ out: e.out, dnf: e.dnf, ...list.notes && { notes: e.notes }, ...list.alliances && { alliances: e.alliances } })),
       };
     }
     const code = await window.ShareCode.encode(list);

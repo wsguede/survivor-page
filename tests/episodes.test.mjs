@@ -251,6 +251,66 @@ test('tribes and their players can be changed, added and removed', opts, async (
   assert.equal(await js(`document.querySelectorAll('.card').length`), 21);
 });
 
+// Picks a player as out, marks them as did not finish, and says why.
+async function pickDnf(id, why) {
+  await click(`#out-picker [data-out="${id}"]`);
+  await click(`#out-order [data-player="${id}"] [type="checkbox"]`);
+  await fill(`#out-order [data-player="${id}"] textarea`, why);
+}
+
+test('an injured player did not finish: no place, and a comment on the card', opts, async () => {
+  await endEpisode('brady-booker');
+  await openEpisodes();
+  assert.equal(await visible('#out-order textarea'), false);
+  await pickDnf('devin-way', 'Hurt a <b>knee</b>');
+  await click('#out-picker [data-out="ana-sani"]');
+  assert.match(await text('#out-order'), /Devin Way: no place.*Ana Sani: 19th/s);
+  assert.equal(await js(`document.querySelector('#out-order textarea').value`), 'Hurt a <b>knee</b>', 'picking another player keeps the comment');
+  await click('#end-episode');
+  await reload();
+  assert.equal(await text(`${card('brady-booker')} .out-flag`), 'Out · 21st', 'earlier players keep their place');
+  assert.equal(await text(`${card('devin-way')} .out-flag`), 'DNF');
+  assert.equal(await text(`${card('devin-way')} .dnf-line`), 'Hurt a <b>knee</b>');
+  assert.match(await text(`${card('devin-way')} .out-line`), /did not finish.*episode 2/i);
+  assert.equal(await text(`${card('ana-sani')} .out-flag`), 'Out · 19th');
+  assert.equal(await text('[data-id="devin-way"] .rank-out'), 'DNF');
+  assert.equal(await js(`document.querySelectorAll('.dnf-line').length`), 1);
+  await openEpisodes();
+  await js(`document.querySelector('#past-episodes details').open = true`);
+  assert.match(await text('#past-episodes'), /Devin Way: did not finish. Hurt a <b>knee/);
+});
+
+test('opening an episode again keeps the picks and comments, so they can be corrected', opts, async () => {
+  await openEpisodes();
+  await pickDnf('devin-way', 'Wrong text');
+  await click('#end-episode');
+  await click('#reopen-episode');
+  assert.equal(await js(`document.querySelector('#out-order textarea').value`), 'Wrong text');
+  await fill('#out-order textarea', 'Right text');
+  await click('#end-episode');
+  assert.equal(await text(`${card('devin-way')} .dnf-line`), 'Right text');
+  await click('#reopen-episode');
+  await click('#out-order [type="checkbox"]');
+  await click('#end-episode');
+  assert.equal(await text(`${card('devin-way')} .out-flag`), 'Out · 21st');
+  assert.equal(await text(`${card('devin-way')} .dnf-line`), null);
+});
+
+test('a shared link and its import keep DNF', opts, async () => {
+  await openEpisodes();
+  await pickDnf('devin-way', 'Hurt a knee');
+  await click('#end-episode');
+  const link = await shareLink();
+  await js('localStorage.clear()');
+  await openShared(link);
+  assert.equal(await text(`${card('devin-way')} .dnf-line`), 'Hurt a knee');
+  const l = loaded();
+  await click('#import');
+  await l; await ready();
+  assert.equal(await text(`${card('devin-way')} .out-flag`), 'DNF');
+  assert.equal(await text(`${card('devin-way')} .dnf-line`), 'Hurt a knee');
+});
+
 test('the last player left is the winner', opts, async () => {
   const all = await order();
   await seed({ progress: { episodes: [{ out: all.slice(1) }] } });
@@ -325,7 +385,7 @@ test('the picture shows who is out only when results are included', opts, async 
 const busy = {
   ...list, notes: { 'ana-sani': 'New note for this episode' },
   progress: {
-    episodes: [{ out: ['brady-booker'], notes: { 'ana-sani': 'Played well. '.repeat(12), 'brady-booker': 'Too loud' }, alliances: list.alliances }, { out: ['devin-way', 'mike-pinsky'], notes: { 'devin-way': 'Trusted the wrong people' }, alliances: list.alliances }],
+    episodes: [{ out: ['brady-booker'], notes: { 'ana-sani': 'Played well. '.repeat(12), 'brady-booker': 'Too loud' }, alliances: list.alliances }, { out: ['devin-way', 'mike-pinsky'], dnf: { 'mike-pinsky': 'Hurt a knee in the water challenge, and the doctor took him out of the game.' }, notes: { 'devin-way': 'Trusted the wrong people' }, alliances: list.alliances }],
     tribeWins: { toka: 2 }, playerWins: { 'ana-sani': 2 }, idols: { 'ana-sani': 1, 'angelica-loblack': 2 },
   },
 };
@@ -336,7 +396,7 @@ test('the episodes view fits desktop and phone', { timeout: 30000 }, async () =>
       await size(width, height);
       await seed({ ...busy, progress: { ...busy.progress, merge } });
       await openEpisodes();
-      await js(`document.querySelectorAll('#past-episodes details').forEach(d => { d.open = true; }); document.querySelector('.edit-tribe')?.click(); document.querySelector('#out-picker button').click(); document.querySelector('#add-idol').click()`);
+      await js(`document.querySelectorAll('#past-episodes details').forEach(d => { d.open = true; }); document.querySelector('.edit-tribe')?.click(); document.querySelector('#out-picker button').click(); document.querySelector('#add-idol').click(); document.querySelector('#out-order [type=checkbox]').click()`);
       assert.deepEqual(await js(`document.documentElement.scrollWidth <= innerWidth ? [] : [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > ${width} + 1).map(e => e.tagName + '.' + e.className + '#' + e.id).slice(0, 8)`), [], `page at ${width}`);
       assert.ok(await js(`(p => p.scrollWidth <= p.clientWidth)(document.querySelector('#rankings'))`), `panel at ${width}`);
       await openTribes();

@@ -9,6 +9,8 @@
   const total = players.size;
   // Players picked as out, in order. Saved only when the episode ends.
   let leaving = [];
+  // What happened to the picked players who did not finish.
+  let dnf = {};
   const summary = document.querySelector('#summary'), startingSummary = summary.textContent;
 
   const progress = () => Rankings.current().progress;
@@ -44,7 +46,7 @@
       node.dataset.status = id;
       return node;
     };
-    const place = left && `Out · ${Progress.ordinal(left.place)}`;
+    const place = left && Progress.result(left);
     if (left || winner) {
       card.querySelector('.badge').after(mark('span', winner ? 'out-flag winner' : 'out-flag', winner ? 'Winner' : place));
       row.querySelector('strong').after(mark('span', 'rank-out', winner ? 'Winner' : place));
@@ -57,7 +59,8 @@
       title.after(mark('p', 'idol-line', `${left ? 'Left with' : 'Has'} ${plural(idols, 'idol')}`));
       if (!left) row.querySelector('strong').after(mark('span', 'rank-idol', plural(idols, 'idol')));
     }
-    if (left) title.after(mark('p', 'out-line', `Out in episode ${left.episode}${tribe ? `, last tribe: ${nameOf(tribe)}` : ''}`));
+    if (left?.dnf?.trim()) title.after(mark('p', 'dnf-line', left.dnf));
+    if (left) title.after(mark('p', 'out-line', `${left.place ? 'Out' : 'Did not finish: left'} in episode ${left.episode}${tribe ? `, last tribe: ${nameOf(tribe)}` : ''}`));
   }
 
   function showCast() {
@@ -105,11 +108,36 @@
   function reopenButton() {
     const number = progress().episodes.length;
     return button(`Open episode ${number} again`, () => {
+      // The picks come back too, so a mistake can be corrected.
+      ({ out: leaving, dnf } = structuredClone(progress().episodes.at(-1)));
       Progress.reopenEpisode(Rankings.current());
-      leaving = [];
       rebuild();
       say(episodeStatus, `Episode ${number} is open again. Its notes and alliances are back.`);
     }, { id: 'reopen-episode' });
+  }
+
+  // A picked player, with a way to say that they did not finish and what happened.
+  function leavingItem(id, place) {
+    const { name } = players.get(id);
+    const result = el('span', { className: 'out-result' });
+    const box = el('input', { type: 'checkbox', checked: Object.hasOwn(dnf, id), autocomplete: 'off' });
+    box.setAttribute('aria-label', `${name} did not finish`);
+    const comment = el('textarea', { rows: 2, maxLength: 500, value: dnf[id] ?? '', placeholder: 'What happened? This shows on the card.' });
+    comment.setAttribute('aria-label', `What happened to ${name}`);
+    const refresh = () => {
+      result.textContent = `${name}: ${box.checked ? 'no place' : `${Progress.ordinal(place)} place`}`;
+      comment.hidden = !box.checked;
+    };
+    box.addEventListener('change', () => {
+      if (box.checked) dnf[id] = comment.value; else delete dnf[id];
+      refresh();
+      if (box.checked) comment.focus();
+    });
+    comment.addEventListener('input', () => { dnf[id] = comment.value; });
+    refresh();
+    const li = el('li', {}, el('div', { className: 'out-top' }, result, el('label', {}, box, 'DNF')), comment);
+    li.dataset.player = id;
+    return li;
   }
 
   function episodeBox() {
@@ -122,7 +150,7 @@
     const chosen = el('ol', { className: 'out-order', id: 'out-order' });
     const picker = el('div', { className: 'picker', id: 'out-picker' });
     const show = () => {
-      chosen.replaceChildren(...leaving.map((id, i) => el('li', { textContent: `${players.get(id).name}: ${Progress.ordinal(left.length - i)} place` })));
+      chosen.replaceChildren(...leaving.map((id, i) => leavingItem(id, left.length - i)));
       for (const pick of picker.children) {
         const picked = leaving.includes(pick.dataset.out);
         pick.setAttribute('aria-pressed', String(picked));
@@ -132,6 +160,7 @@
     };
     picker.append(...left.map(id => {
       const pick = pickerButton(id, false, () => {
+        if (leaving.includes(id)) delete dnf[id];
         leaving = leaving.includes(id) ? leaving.filter(other => other !== id) : [...leaving, id];
         show();
       });
@@ -140,16 +169,16 @@
     }));
     show();
     const end = button(`End episode ${number}`, () => {
-      const out = leaving;
+      Progress.endEpisode(Rankings.current(), leaving, dnf);
       leaving = [];
-      Progress.endEpisode(Rankings.current(), out);
+      dnf = {};
       rebuild();
       say(episodeStatus, `Episode ${number} has ended. Its notes are locked.`);
       document.querySelector('#reopen-episode').focus();
     }, { id: 'end-episode', className: 'main-button' });
     return el('div', { className: 'box' },
       el('h3', { textContent: `Episode ${number}: who is out?` }),
-      el('p', { className: 'hint', textContent: 'Pick players in the order they left. Pick nobody if everyone stayed. Ending the episode locks its notes and starts new ones.' }),
+      el('p', { className: 'hint', textContent: 'Pick players in the order they left. Pick nobody if everyone stayed. Ending the episode locks its notes and starts new ones. Mark a player who left without a vote, such as with an injury, as DNF.' }),
       picker, chosen, el('div', { className: 'box-buttons' }, end), ...again);
   }
 
@@ -297,7 +326,10 @@
     const items = episodes.map((episode, index) => {
       const lines = [];
       const add = (title, texts) => { if (texts.length) lines.push(el('h4', { textContent: title }), ...texts.map(textContent => el('p', { textContent }))); };
-      add('Out', episode.out.length ? episode.out.map(id => `${players.get(id).name}: ${Progress.ordinal(Progress.exit(progress(), id, total).place)} place`) : ['Nobody']);
+      add('Out', episode.out.length ? episode.out.map(id => {
+        const { place, dnf: why } = Progress.exit(progress(), id, total);
+        return `${players.get(id).name}: ${place ? `${Progress.ordinal(place)} place` : `did not finish. ${why}`.trim()}`;
+      }) : ['Nobody']);
       add('Alliances', episode.alliances.map(a => {
         const names = a.members.filter(id => !gone.has(id)).map(id => players.get(id).short);
         return `${a.name.trim() || 'Unnamed alliance'}: ${names.join(', ') || 'no members'}`;

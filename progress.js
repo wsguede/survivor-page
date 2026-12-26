@@ -16,17 +16,20 @@ window.Progress = (() => {
   const counts = saved => Object.fromEntries(Object.entries(object(saved)).filter(([, n]) => Number.isInteger(n) && n > 0 && n < 1000));
   const count = (wins, id) => (Object.hasOwn(wins, id) ? wins[id] : 0);
 
+  // Players who did not finish, for example because of an injury, with what happened.
+  const comments = (saved, out) => Object.fromEntries(Object.entries(object(saved))
+    .filter(([id, text]) => out.includes(id) && typeof text === 'string').map(([id, text]) => [id, text.slice(0, 500)]));
+
   // Makes saved or shared data safe to use. Anything damaged is left out.
   function read(saved, ids, readNotes, readAlliances) {
     const from = object(saved), gone = new Set(), placed = new Set(), used = new Set();
     // Somebody has to win, so the last player cannot be out.
     const leave = id => ids.has(id) && !gone.has(id) && gone.size < ids.size - 1 && Boolean(gone.add(id));
     return {
-      episodes: array(from.episodes).map(object).map(e => ({
-        out: array(e.out).filter(leave),
-        notes: readNotes(e.notes),
-        alliances: readAlliances(e.alliances),
-      })),
+      episodes: array(from.episodes).map(object).map(e => {
+        const out = array(e.out).filter(leave);
+        return { out, dnf: comments(e.dnf, out), notes: readNotes(e.notes), alliances: readAlliances(e.alliances) };
+      }),
       // Null until the visitor changes a tribe, so corrections to the cast file still show.
       tribes: !Array.isArray(from.tribes) ? null : from.tribes.map(object)
         .filter(t => typeof t.id === 'string' && /^[a-z0-9-]{1,40}$/.test(t.id) && !used.has(t.id) && used.add(t.id))
@@ -48,11 +51,17 @@ window.Progress = (() => {
   const outOrder = p => p.episodes.flatMap(e => e.out);
   const isOut = (p, id) => p.episodes.some(e => e.out.includes(id));
 
-  // The first player out of 18 is in 18th place.
+  // The first player out of 18 is in 18th place. A player who did not finish has no place.
+  // The place they would have had stays empty, so everyone else has the right place.
   function exit(p, id, total) {
     const episode = p.episodes.findIndex(e => e.out.includes(id));
-    return episode < 0 ? null : { episode: episode + 1, place: total - outOrder(p).indexOf(id) };
+    if (episode < 0) return null;
+    const { dnf } = p.episodes[episode];
+    if (Object.hasOwn(dnf, id)) return { episode: episode + 1, place: null, dnf: dnf[id] };
+    return { episode: episode + 1, place: total - outOrder(p).indexOf(id) };
   }
+
+  const result = left => (left.place ? `Out · ${ordinal(left.place)}` : 'DNF');
 
   function ordinal(n) {
     const ending = n % 100 > 10 && n % 100 < 14 ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] ?? 'th';
@@ -64,10 +73,11 @@ window.Progress = (() => {
   const ended = (p, alliance) => alliance.members.length > 0 && alliance.members.filter(id => !isOut(p, id)).length < 2;
 
   // Locks the notes and alliances of this episode, then starts the next one.
-  function endEpisode(list, out) {
+  function endEpisode(list, out, dnf = {}) {
     const p = list.progress;
     p.episodes.push({
       out: [...out],
+      dnf: comments(dnf, out),
       notes: Object.fromEntries(Object.entries(list.notes).filter(([, text]) => text.trim())),
       alliances: structuredClone(list.alliances),
     });
@@ -108,5 +118,5 @@ window.Progress = (() => {
     }
   }
 
-  return { NO_TRIBE, MERGED, read, isEmpty, count, outOrder, isOut, exit, ordinal, endEpisode, reopenEpisode, tribes, ownTribes, addTribe, move };
+  return { NO_TRIBE, MERGED, read, isEmpty, count, outOrder, isOut, exit, result, ordinal, endEpisode, reopenEpisode, tribes, ownTribes, addTribe, move };
 })();

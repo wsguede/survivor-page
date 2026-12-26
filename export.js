@@ -91,7 +91,7 @@
       const lines = note.trim() ? wrap(ctx, note, TEXT_WIDTH) : [];
       return {
         name: li.querySelector('strong').textContent,
-        out: left ? `Out · ${Progress.ordinal(left.place)}` : '',
+        out: left ? Progress.result(left) : '',
         buff: getComputedStyle(li).getPropertyValue('--buff').trim(),
         img: await photo(li.dataset.id),
         chips,

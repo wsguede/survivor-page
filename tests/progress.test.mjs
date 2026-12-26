@@ -28,6 +28,19 @@ test('places count down in the order players left', () => {
   assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22].map(P.ordinal), ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd']);
 });
 
+test('a player who did not finish has no place, and nobody else moves', () => {
+  const mine = list();
+  P.endEpisode(mine, ['c']);
+  P.endEpisode(mine, ['a', 'e'], { a: 'Hurt a knee', b: 'still playing' });
+  const exits = ids => ids.map(id => plain(P.exit(mine.progress, id, 5)));
+  assert.deepEqual(exits(['c', 'a', 'e']), [{ episode: 1, place: 5 }, { episode: 2, place: null, dnf: 'Hurt a knee' }, { episode: 2, place: 3 }], 'the last two still take 2nd and 1st');
+  assert.deepEqual(['c', 'a'].map(id => P.result(P.exit(mine.progress, id, 5))), ['Out · 5th', 'DNF']);
+  assert.deepEqual(plain(mine.progress.episodes[1].dnf), { a: 'Hurt a knee' });
+  const p = read({ episodes: [{ out: ['a', 'b', 'c'], dnf: { a: 5, b: '', c: 'x'.repeat(999), d: 'not out' } }, { out: ['d'], dnf: 'x' }] });
+  assert.deepEqual(plain(p.episodes.map(e => Object.keys(e.dnf))), [['b', 'c'], []]);
+  assert.equal(p.episodes[0].dnf.c.length, 500);
+});
+
 test('ending an episode locks notes and ends alliances with one player left', () => {
   const mine = list();
   P.endEpisode(mine, ['a']);
