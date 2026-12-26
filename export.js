@@ -10,6 +10,7 @@
   // The link and the picture share one set of choices.
   const withNotes = document.querySelector('#share-notes');
   const withAlliances = document.querySelector('#share-alliances');
+  const withEpisodes = document.querySelector('#share-episodes');
   const withQr = document.querySelector('#export-qr');
   const status = document.querySelector('#export-status');
   const css = getComputedStyle(document.documentElement);
@@ -73,21 +74,24 @@
     return img;
   }
 
-  async function draw({ includeNotes, includeAlliances, qr }) {
+  async function draw({ includeNotes, includeAlliances, includeEpisodes, qr }) {
     await loadThumbs();
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     const noteFont = `400 16px ${FONT}`;
-    const alliances = includeAlliances ? window.Rankings.current().alliances : [];
+    const { Rankings, Progress } = window;
+    const { progress, notes, alliances } = Rankings.current();
 
     const rows = await Promise.all([...document.querySelectorAll('#ranking > li')].map(async li => {
-      const note = includeNotes ? li.querySelector('textarea').value : '';
-      const chips = placeChips(ctx, alliances.filter(a => a.members.includes(li.dataset.id)));
+      const note = includeNotes ? (includeEpisodes ? Rankings.noteOf(li.dataset.id) : notes[li.dataset.id] ?? '') : '';
+      const left = includeEpisodes && Progress.exit(progress, li.dataset.id, Rankings.players.size);
+      const chips = placeChips(ctx, !includeAlliances ? [] : includeEpisodes ? Rankings.alliancesOf(li.dataset.id) : alliances.filter(a => a.members.includes(li.dataset.id)));
       const chipSpace = chips.length ? (chips.at(-1).line + 1) * CHIP_LINE : 0;
       ctx.font = noteFont;
       const lines = note.trim() ? wrap(ctx, note, TEXT_WIDTH) : [];
       return {
         name: li.querySelector('strong').textContent,
+        out: left ? `Out · ${Progress.ordinal(left.place)}` : '',
         buff: getComputedStyle(li).getPropertyValue('--buff').trim(),
         img: await photo(li.dataset.id),
         chips,
@@ -146,7 +150,12 @@
       ctx.drawImage(row.img, left, top, size, size);
       ctx.restore();
 
-      write(row.name, TEXT_X, y + 37, `700 20px ${FONT}`, color('--ink'));
+      write(row.name, TEXT_X, y + 37, `700 20px ${FONT}`, color(row.out ? '--soft' : '--ink'));
+      if (row.out) {
+        ctx.textAlign = 'right';
+        write(row.out, WIDTH - PAD - 14, y + 37, `800 16px ${FONT}`, color('--line'));
+        ctx.textAlign = 'left';
+      }
       for (const chip of row.chips) {
         const chipTop = y + ROW - 4 + chip.line * CHIP_LINE;
         ctx.fillStyle = chip.fill;
@@ -191,6 +200,7 @@
       const canvas = await draw({
         includeNotes: withNotes.checked,
         includeAlliances: withAlliances.checked,
+        includeEpisodes: withEpisodes.checked,
         qr: withQr.checked ? await window.currentQr() : null,
       });
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));

@@ -35,6 +35,7 @@ nav .to-tribe,.tribe{background:var(--buff);color:var(--on)}
 .tribe{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 20px;padding:14px 22px;border-radius:8px;margin-bottom:22px}
 h2{font-size:2rem;line-height:1.1;font-weight:800}
 .tribe p{font-weight:600}
+.tribe h2,.to-tribe{min-width:0;overflow-wrap:anywhere}
 .grid{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:22px}
 .card{position:relative;background:var(--card);border-radius:8px;overflow:hidden;box-shadow:0 1px 3px #1d2a2a2b}
 .card img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;object-position:50% 12%;border-bottom:6px solid var(--buff)}
@@ -128,6 +129,43 @@ nav .jump{background:#fbf5e6;color:#12383a}
 .view-only section{scroll-margin-top:90px}
 .view-only #rankings{top:90px;max-height:calc(100vh - 90px);scroll-margin-top:90px}
 .general{display:block;margin:22px 0 6px;font-weight:800}
+#rankings .views{grid-template-columns:repeat(3,auto)}
+.out-flag{position:absolute;top:10px;right:10px;padding:7px 10px;border-radius:6px;background:var(--line);color:#fff;font-size:.95rem;font-weight:800;line-height:1.2;box-shadow:0 1px 4px #0006}
+.out-flag.winner{background:#ffe9b8;color:var(--ink)}
+.card.out img{filter:grayscale(1);opacity:.75}
+.out-line,.win-line{margin-top:6px;font-weight:700;font-size:.92rem}
+.out-line,.rank-out{color:var(--line)}
+.rank-out{display:block;font-size:.84rem;font-weight:700}
+#ranking>.out .rank-row img,.member.out img{filter:grayscale(1);opacity:.7}
+#ranking>.out strong,.member.out{color:var(--soft)}
+.history{margin-top:12px;font-size:.92rem;overflow-wrap:anywhere}
+#ranking .history{margin:0 12px 12px}
+.history summary,#past-episodes summary{cursor:pointer;font-weight:700}
+.history strong{display:block;margin-top:8px}
+.history p,#past-episodes p{white-space:pre-wrap;overflow-wrap:anywhere}
+.box{background:var(--card);border-radius:6px;padding:14px;margin-top:14px;box-shadow:0 1px 3px #1d2a2a2b}
+.box h3{font-size:1.15rem;font-weight:800}
+.box .hint{margin:4px 0 0}
+#episode-view .picker{margin:12px 0}
+#episode-view .picker [aria-pressed=true]{background:var(--pick,var(--line));border-color:var(--pick,var(--line));color:var(--pick-text,#fff)}
+#episode-view .out-order,#player-wins{list-style:none;padding:0;margin:10px 0;display:grid;gap:8px}
+.out-order li{font-weight:600}
+.main-button{border:0;border-radius:6px;background:#12383a;color:#fbf5e6;font:inherit;font-weight:700;padding:9px 16px;cursor:pointer}
+.main-button:hover{background:#1d5154}
+.tribe-edit{border-top:6px solid var(--buff)}
+.tribe-edit .picker{--pick:var(--buff);--pick-text:var(--on)}
+.tribe-top{display:flex;gap:8px}
+.tribe-name{flex:1;min-width:0;border:1px solid #1d2a2a40;border-radius:5px;background:#fff;color:var(--ink);font:inherit;font-weight:800;padding:6px 10px}
+.tribe-color{width:42px;height:38px;padding:2px;border:1px solid #1d2a2a40;border-radius:5px;background:#fff;cursor:pointer}
+.wins{display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:600}
+.wins .label{flex:1;min-width:0;display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+.wins img{width:32px;height:32px;border-radius:50%;object-fit:cover;object-position:50% 12%}
+.wins button{width:38px;height:38px;padding:0;font-size:1.2rem}
+.win-count{min-width:1.6em;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}
+.box-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+#past-episodes details{padding:8px 0;border-top:1px solid #1d2a2a22}
+#past-episodes h4{margin-top:10px;font-size:.95rem}
+#episode-status:not(:empty){margin-top:12px;font-weight:600}
 [hidden]{display:none!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .card-note{display:block;width:100%;margin-top:12px;padding:8px 10px;border:1px solid #1d2a2a40;border-radius:5px;background:#fff;color:var(--ink);font:inherit;font-size:.95rem;resize:none;overflow:hidden}
@@ -135,7 +173,7 @@ nav .jump{background:#fbf5e6;color:#12383a}
 .card-note:focus-visible{outline:2px solid #12383a;outline-offset:1px}
 footer{text-align:center;padding:0 24px 40px;color:var(--soft);font-size:.88rem}
 @media(max-width:960px){#shared-banner{position:static}.view-only section,.view-only #rankings{scroll-margin-top:0}.layout{grid-template-columns:minmax(0,1fr)}#rankings,.view-only #rankings{position:static;max-height:none;overflow:visible;padding:0 24px 48px}}
-@media(max-width:520px){.grid{grid-template-columns:1fr 1fr;gap:12px}main,#rankings{padding-inline:14px}.info{padding:10px 12px 14px}}
+@media(max-width:520px){.grid{grid-template-columns:1fr 1fr;gap:12px}main,#rankings{padding-inline:14px}.info{padding:10px 12px 14px}.out-flag{right:6px;padding:6px 7px;font-size:.84rem}.badge{left:6px}}
 </style>
 </head>
 <body>
@@ -165,6 +203,7 @@ footer{text-align:center;padding:0 24px 40px;color:var(--soft);font-size:.88rem}
   <div class="views">
     <button type="button" data-view="ranking-view" aria-pressed="true">My rankings</button>
     <button type="button" data-view="alliance-view" aria-pressed="false">Alliances</button>
+    <button type="button" data-view="episode-view" aria-pressed="false">Episodes</button>
   </div>
   <div class="status-row">
     <p class="hint" id="save-status" role="status">Saved in this browser</p>
@@ -183,6 +222,11 @@ footer{text-align:center;padding:0 24px 40px;color:var(--soft);font-size:.88rem}
     <p id="undo" role="status"></p>
     <ul id="alliances"></ul>
   </div>
+  <div class="view" id="episode-view" hidden>
+    <h2 class="sr">Episodes</h2>
+    <p id="episode-status" role="status"></p>
+    <div id="episode-boxes"></div>
+  </div>
 </aside>
 </div>
 <footer><p id="credit"></p><p id="version"></p></footer>
@@ -194,6 +238,7 @@ footer{text-align:center;padding:0 24px 40px;color:var(--soft);font-size:.88rem}
     <label><input type="checkbox" checked disabled> Order</label>
     <label><input type="checkbox" id="share-notes" checked autocomplete="off"> Notes</label>
     <label><input type="checkbox" id="share-alliances" checked autocomplete="off"> Alliances</label>
+    <label><input type="checkbox" id="share-episodes" checked autocomplete="off"> Episode results (spoilers)</label>
   </fieldset>
   <div id="share-file">
     <label for="share-address">Web address of this page</label>

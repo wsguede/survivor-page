@@ -40,14 +40,14 @@ export async function type(selector, text) {
 }
 
 // Saves the given rankings, exports them through the page, and returns the PNG file.
-export async function exportPng(saved, withNotes, season = 51, { alliances = false, qr = false } = {}) {
+export async function exportPng(saved, withNotes, season = 51, { alliances = false, episodes = false, qr = false } = {}) {
   await js(`localStorage.setItem('survivor${season}', ${JSON.stringify(JSON.stringify(saved))})`);
   await reload();
   const file = join(profile, `survivor-${season}-rankings.png`);
   rmSync(file, { force: true });
   await js(`(() => {
     document.querySelector('#share').click();
-    for (const [id, on] of [['share-notes', ${withNotes}], ['share-alliances', ${alliances}], ['export-qr', ${qr}]]) {
+    for (const [id, on] of [['share-notes', ${withNotes}], ['share-alliances', ${alliances}], ['share-episodes', ${episodes}], ['export-qr', ${qr}]]) {
       const box = document.getElementById(id);
       if (box.checked !== on) box.click();
     }
@@ -91,8 +91,13 @@ export function useBrowser() {
       proc.on('error', reject);
       proc.stderr.on('data', d => { const m = /127\.0\.0\.1:(\d+)/.exec(d); if (m) { clearTimeout(t); resolve(m[1]); } });
     });
-    const tabs = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
-    ws = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl);
+    // The browser answers before its first tab is ready.
+    let tab;
+    for (let i = 0; i < 100 && !tab; i++) {
+      tab = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page');
+      if (!tab) await new Promise(r => setTimeout(r, 100));
+    }
+    ws = new WebSocket(tab.webSocketDebuggerUrl);
     await new Promise(r => ws.addEventListener('open', r));
     ws.addEventListener('message', ({ data }) => {
       const m = JSON.parse(data);

@@ -9,6 +9,7 @@
   const panel = document.querySelector('#rankings');
   const general = document.querySelector('#general-notes');
   const status = document.querySelector('#save-status');
+  const { Progress } = window;
   const live = document.querySelector('#rank-live');
   const allianceList = document.querySelector('#alliances');
   const undo = document.querySelector('#undo');
@@ -30,12 +31,15 @@
     cardNote.setAttribute('aria-label', `Notes on ${name}`);
     cardNote.readOnly = viewOnly;
     cardNote.addEventListener('input', () => setNote(id, cardNote.value));
+    const cardPast = document.createElement('div');
     const cardAllies = document.createElement('div');
     cardAllies.className = 'ally-chips';
-    card.querySelector('.info').append(cardAllies, cardNote);
+    card.querySelector('.info').append(cardAllies, cardNote, cardPast);
     return [id, {
       badge,
+      card,
       cardNote,
+      cardPast,
       cardAllies,
       name,
       short: name.match(/“(.+?)”/)?.[1] ?? name.split(' ')[0],
@@ -55,14 +59,18 @@
     } catch { return null; /* unreadable: start fresh */ }
   }
 
+  const readNotes = saved => Object.fromEntries(Object.entries(saved ?? {}).filter(([id, text]) => players.has(id) && typeof text === 'string'));
+  const isOut = id => Progress.isOut(state.progress, id);
+
   function load() {
     const saved = (viewOnly ? window.SHARED : readSaved()) ?? {};
     const kept = Array.isArray(saved.order) ? saved.order.filter(id => players.has(id)) : [];
     return {
       order: [...new Set([...kept, ...players.keys()])],
-      notes: Object.fromEntries(Object.entries(saved.notes ?? {}).filter(([id, text]) => players.has(id) && typeof text === 'string')),
+      notes: readNotes(saved.notes),
       general: typeof saved.general === 'string' ? saved.general : '',
       alliances: loadAlliances(saved.alliances),
+      progress: Progress.read(saved.progress, players, readNotes, loadAlliances),
     };
   }
 
@@ -100,12 +108,28 @@
     showNote(id);
   }
 
+  // The newest note on a player. Players who are out have only locked notes.
+  function noteOf(id) {
+    const text = state.notes[id] ?? '';
+    return text.trim() || !isOut(id) ? text : state.progress.episodes.findLast(e => e.notes[id]?.trim())?.notes[id] ?? '';
+  }
+
+  // Locked notes from earlier episodes, newest first.
+  function history(id) {
+    const past = state.progress.episodes.map((e, i) => [i + 1, e.notes[id]]).filter(([, text]) => text?.trim()).reverse();
+    if (!past.length) return [];
+    return [el('details', { className: 'history', open: isOut(id) },
+      el('summary', { textContent: `${isOut(id) ? 'Locked' : 'Earlier'} notes (${past.length})` }),
+      ...past.flatMap(([number, text]) => [el('strong', { textContent: `Episode ${number}` }), el('p', { textContent: text })]))];
+  }
+
   function showNote(id) {
     const { cardNote, refreshRow } = players.get(id);
     const text = state.notes[id] ?? '';
     // Setting an unchanged value could move the cursor while typing.
     if (cardNote.value !== text) cardNote.value = text;
-    cardNote.hidden = viewOnly && !text.trim();
+    cardNote.readOnly = viewOnly || isOut(id);
+    cardNote.hidden = cardNote.readOnly && !text.trim();
     fit(cardNote);
     refreshRow();
   }
@@ -127,20 +151,25 @@
     players.get(id).rowAllies = allies;
     const note = el('textarea', { hidden: true, rows: 4, value: state.notes[id] ?? '', placeholder: `Notes on ${name}` });
     note.setAttribute('aria-label', `Notes on ${name}`);
-    note.readOnly = viewOnly;
+    note.readOnly = viewOnly || isOut(id);
+    const past = el('div', { hidden: true }, ...history(id));
+    let open = false;
 
     const refresh = () => {
       const text = state.notes[id] ?? '';
+      const any = Boolean(text.trim()) || past.hasChildNodes();
+      note.hidden = !open || (note.readOnly && !text.trim());
+      past.hidden = !open;
       if (note.value !== text) note.value = text;
-      preview.textContent = note.value;
-      preview.hidden = !note.value.trim() || !note.hidden;
-      toggle.textContent = note.hidden ? (viewOnly ? 'View note' : note.value.trim() ? 'Edit note' : 'Add note') : 'Close';
-      toggle.hidden = viewOnly && !note.value.trim();
+      preview.textContent = noteOf(id);
+      preview.hidden = !preview.textContent.trim() || open;
+      toggle.textContent = open ? 'Close' : note.readOnly ? 'View note' : text.trim() ? 'Edit note' : 'Add note';
+      toggle.hidden = note.readOnly && !any;
       toggle.setAttribute('aria-label', `${toggle.textContent}: ${name}`);
-      toggle.setAttribute('aria-expanded', String(!note.hidden));
+      toggle.setAttribute('aria-expanded', String(open));
     };
     toggle.addEventListener('click', () => {
-      note.hidden = !note.hidden;
+      open = !open;
       refresh();
       if (!note.hidden) note.focus();
     });
@@ -153,7 +182,7 @@
         el('span', { className: 'rank-num' }), handle, thumb,
         el('div', { className: 'rank-name' }, el('strong', { textContent: name }), allies, preview),
         toggle),
-      note);
+      note, past);
     li.dataset.id = id;
     li.style.setProperty('--buff', buff);
     return li;
@@ -176,22 +205,33 @@
 
   function render() {
     list.replaceChildren(...state.order.map(row));
+    players.forEach(({ cardNote, cardPast }, id) => {
+      cardNote.placeholder = state.progress.episodes.length ? `Add a note for episode ${state.progress.episodes.length + 1}` : 'Add a note';
+      cardPast.replaceChildren(...history(id));
+    });
     state.order.forEach(showNote);
     renderAlliances();
     general.value = state.general;
     general.readOnly = viewOnly;
     general.hidden = document.querySelector('.general').hidden = viewOnly && !state.general.trim();
     number();
+    window.Rankings?.onRender?.();
   }
 
   function photo(id) {
     return el('img', { src: players.get(id).face, alt: '', draggable: false });
   }
 
+  // A player who is out keeps the alliances of the episode they left in.
+  function alliancesOf(id) {
+    const from = state.progress.episodes.find(e => e.out.includes(id)) ?? state;
+    return from.alliances.filter(a => a.members.includes(id));
+  }
+
   // Marks each player's alliances on the cast cards and in the ranking list.
   function showAllies() {
     players.forEach(({ cardAllies, rowAllies }, id) => {
-      const mine = state.alliances.filter(a => a.members.includes(id));
+      const mine = alliancesOf(id);
       const mark = (className, a) => {
         const node = el('span', { className, title: a.name || 'Unnamed alliance' });
         node.style.setProperty('--ally', COLORS[a.color]);
@@ -210,6 +250,12 @@
     });
   }
 
+  function member(id) {
+    const node = el('span', { className: isOut(id) ? 'member out' : 'member' }, photo(id), players.get(id).short + (isOut(id) ? ' (out)' : ''));
+    node.dataset.player = id;
+    return node;
+  }
+
   function allianceItem(alliance) {
     const name = el('input', { className: 'alliance-name', value: alliance.name, placeholder: 'Alliance name', autocomplete: 'off' });
     name.setAttribute('aria-label', 'Alliance name');
@@ -220,18 +266,14 @@
     const picker = el('div', { className: 'picker', hidden: true });
 
     const refresh = () => {
-      members.replaceChildren(...alliance.members.map(id => {
-        const member = el('span', { className: 'member' }, photo(id), players.get(id).short);
-        member.dataset.player = id;
-        return member;
-      }));
+      members.replaceChildren(...alliance.members.map(member));
       if (!alliance.members.length) members.textContent = 'No members yet';
       edit.textContent = picker.hidden ? 'Edit members' : 'Done';
       edit.setAttribute('aria-expanded', String(!picker.hidden));
       remove.setAttribute('aria-label', `Delete ${alliance.name || 'unnamed alliance'}`);
     };
 
-    picker.append(...[...players].map(([id, player]) => {
+    picker.append(...[...players].filter(([id]) => !isOut(id)).map(([id, player]) => {
       const pick = el('button', { type: 'button', title: player.name }, photo(id), player.short);
       pick.dataset.pick = id;
       pick.setAttribute('aria-pressed', String(alliance.members.includes(id)));
@@ -393,6 +435,6 @@
   render();
   if (viewOnly) status.textContent = 'View only';
 
-  // Used by share.js and export.js.
-  window.Rankings = { key: KEY, colors: COLORS, current: () => state, saved: readSaved };
+  // Used by episodes.js, share.js and export.js.
+  window.Rankings = { key: KEY, colors: COLORS, current: () => state, saved: readSaved, viewOnly, players, el, photo, member, save, render, noteOf, alliancesOf, onRender: null };
 })();

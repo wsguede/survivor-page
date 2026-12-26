@@ -1,0 +1,264 @@
+// Tests episodes, eliminations, tribes and challenge wins in a real browser.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { alliances, chips, click, exportPng, js, loaded, openAlliances, openShared, opts, order, ready, reload, saved, seed, send, shareLink, size, type, useBrowser } from './browser.mjs';
+
+useBrowser();
+
+const openEpisodes = () => click('.views [data-view="episode-view"]');
+const text = selector => js(`document.querySelector(${JSON.stringify(selector)})?.innerText ?? null`);
+const visible = selector => js(`document.querySelector(${JSON.stringify(selector)})?.checkVisibility() ?? false`);
+const card = id => `.card[data-player="${id}"]`;
+const tribe = id => `.tribe-edit[data-tribe="${id}"]`;
+const section = id => js(`document.querySelector('${card(id)}').closest('section').getAttribute('aria-label')`);
+async function endEpisode(...out) {
+  await openEpisodes();
+  for (const id of out) await click(`#out-picker [data-out="${id}"]`);
+  await click('#end-episode');
+}
+// Sets a text or color box the way a visitor would.
+const fill = (selector, value) => js(`(b => { b.value = ${JSON.stringify(value)}; b.dispatchEvent(new Event('input', { bubbles: true })); })(document.querySelector(${JSON.stringify(selector)}))`);
+const list = {
+  order: ['devin-way', 'ana-sani', 'brady-booker'],
+  notes: { 'devin-way': 'Devin <b>one</b>', 'ana-sani': 'Ana one' },
+  alliances: [{ name: 'Pair', color: 0, members: ['devin-way', 'ana-sani'] }, { name: 'Trio', color: 1, members: ['devin-way', 'ana-sani', 'brady-booker'] }],
+};
+
+test('several players can go out in one episode, and the order sets their place', opts, async () => {
+  await endEpisode('brady-booker', 'devin-way');
+  await endEpisode();
+  await endEpisode('ana-sani');
+  const check = async () => {
+    assert.match(await text(`${card('brady-booker')} .out-flag`), /Out · 21st/);
+    assert.match(await text(`${card('devin-way')} .out-flag`), /Out · 20th/);
+    assert.match(await text(`${card('ana-sani')} .out-flag`), /Out · 19th/);
+    assert.match(await text(`${card('ana-sani')} .out-line`), /episode 3/i);
+    assert.equal(await js(`document.querySelectorAll('.out-flag').length`), 3);
+    assert.equal(await section('ana-sani'), 'Out of the game');
+    assert.match(await text('[data-id="ana-sani"] .rank-out'), /Out · 19th/);
+    assert.match(await text('#summary'), /18 of 21 castaways left · Episode 4/);
+  };
+  await check();
+  await reload();
+  await check();
+  assert.equal((await order()).length, 21, 'the ranking keeps everyone');
+});
+
+test('a player can be taken off the list before the episode ends', opts, async () => {
+  await openEpisodes();
+  for (const id of ['ana-sani', 'devin-way', 'ana-sani']) await click(`#out-picker [data-out="${id}"]`);
+  assert.match(await text('#out-order'), /Devin.*21st/s);
+  assert.equal(await js(`document.querySelectorAll('#out-order li').length`), 1);
+  assert.equal(await js(`document.querySelectorAll('.card.out').length`), 0, 'nothing changes until the episode ends');
+  await click('#end-episode');
+  assert.equal(await js(`document.querySelectorAll('.card.out').length`), 1);
+});
+
+test('ending an episode locks notes and starts new ones', opts, async () => {
+  await seed(list);
+  await endEpisode('devin-way');
+  const now = `${card('ana-sani')} .card-note`, past = `${card('ana-sani')} .history`;
+  assert.equal(await js(`document.querySelector('${now}').value`), '');
+  assert.equal(await js(`document.querySelector('${past} p').textContent`), 'Ana one');
+  await type(now, 'Ana two');
+  assert.equal(await js(`document.querySelector('${past} p').textContent`), 'Ana one', 'old notes do not change');
+  // The player who is out has no box for new notes, but the old ones show at once.
+  assert.equal(await visible(`${card('devin-way')} .card-note`), false);
+  assert.ok(await visible(`${card('devin-way')} .history p`));
+  assert.equal(await js(`document.querySelector('${card('devin-way')} .history p').textContent`), 'Devin <b>one</b>');
+  await endEpisode();
+  await reload();
+  assert.deepEqual(await js(`[...document.querySelectorAll('${past} p')].map(p => p.textContent)`), ['Ana two', 'Ana one'], 'newest first');
+  // The ranking list offers the same history.
+  await click('.views [data-view="ranking-view"]');
+  await click('[data-id="devin-way"] .note-toggle');
+  assert.ok(await visible('[data-id="devin-way"] .history'));
+  assert.equal(await visible('[data-id="devin-way"] textarea'), false);
+});
+
+test('alliances of a player who is out are locked, and alliances of one are removed', opts, async () => {
+  await seed(list);
+  await endEpisode('devin-way');
+  assert.deepEqual((await alliances()).map(a => a.name), ['Trio']);
+  assert.deepEqual(await chips('ana-sani'), ['Trio']);
+  assert.deepEqual(await chips('devin-way'), ['Pair', 'Trio']);
+  await openAlliances();
+  await fill('.alliance-name', 'Renamed');
+  assert.equal(await js(`document.querySelectorAll('.alliance [data-pick="devin-way"]').length`), 0, 'only active players can join');
+  assert.ok(await visible('.alliance .member.out'));
+  await reload();
+  assert.deepEqual(await chips('devin-way'), ['Pair', 'Trio'], 'later changes do not reach the locked copy');
+  assert.deepEqual(await chips('ana-sani'), ['Renamed']);
+  await openEpisodes();
+  await js(`document.querySelector('#past-episodes details').open = true`);
+  assert.match(await text('#past-episodes'), /Episode 1.*Devin.*21st.*Pair.*Ana one/s);
+});
+
+test('the last episode can be opened again', opts, async () => {
+  await seed(list);
+  await endEpisode('devin-way');
+  await type(`${card('ana-sani')} .card-note`, 'later');
+  await click('#reopen-episode');
+  assert.equal(await section('devin-way'), 'Toka', 'back in the tribe at once');
+  assert.match(await text('#summary'), /shown by starting tribe/);
+  await reload();
+  assert.equal(await js(`document.querySelectorAll('.card.out').length`), 0);
+  assert.equal(await js(`document.querySelector('${card('ana-sani')} .card-note').value`), 'Ana one\nlater');
+  assert.deepEqual((await alliances()).map(a => a.name).sort(), ['Pair', 'Trio']);
+});
+
+test('challenge wins are counted for each tribe', opts, async () => {
+  await openEpisodes();
+  await click(`${tribe('toka')} .less`);
+  for (let i = 0; i < 3; i++) await click(`${tribe('toka')} .more`);
+  await click(`${tribe('toka')} .less`);
+  await reload();
+  assert.equal(await text('#tribe-toka .tribe p'), '11 castaways · 2 challenge wins');
+  assert.equal(await js(`document.querySelector('${tribe('toka')} .win-count').textContent`), '2');
+});
+
+test('individual wins open only after the merge', opts, async () => {
+  await openEpisodes();
+  assert.equal(await visible('#player-wins'), false);
+  await click('#merge-tribes');
+  assert.equal(await js(`document.querySelectorAll('main section').length`), 1);
+  assert.equal(await js(`document.querySelectorAll('.tribe-edit .wins').length`), 0, 'no tribe wins without tribes');
+  await click('#player-wins [data-player="ana-sani"] .more');
+  await fill('.merge-edit .tribe-name', 'Final <i>tribe</i>');
+  await reload();
+  assert.equal(await text(`${card('ana-sani')} .win-line`), '1 individual win');
+  assert.equal(await section('ana-sani'), 'Final <i>tribe</i>');
+  await openEpisodes();
+  await click('#undo-merge');
+  assert.equal(await text(`${card('ana-sani')} .win-line`), null);
+  assert.ok(await visible(tribe('toka')), 'the tribes come back');
+});
+
+test('tribes and their players can be changed, added and removed', opts, async () => {
+  await openEpisodes();
+  await click('#add-tribe');
+  assert.ok(await js(`document.activeElement.matches('${tribe('new-1')} .tribe-name')`), 'the new name is ready to type');
+  await fill(`${tribe('new-1')} .tribe-name`, 'Fresh');
+  await fill(`${tribe('new-1')} .tribe-color`, '#123456');
+  await click(`${tribe('new-1')} .edit-tribe`);
+  await click(`${tribe('new-1')} [data-pick="devin-way"]`);
+  assert.equal(await section('devin-way'), 'Fresh');
+  assert.equal(await js(`document.querySelector('${card('devin-way')}').style.getPropertyValue('--buff')`), '#123456');
+  assert.equal(await js(`document.querySelector('[data-id="devin-way"]').style.getPropertyValue('--buff')`), '#123456');
+  assert.ok(!(await js(`[...document.querySelectorAll('${tribe('toka')} .member')].map(m => m.dataset.player)`)).includes('devin-way'));
+  await click(`${tribe('new-1')} [data-pick="devin-way"]`);
+  assert.equal(await section('devin-way'), 'No tribe');
+  await click(`${tribe('new-1')} [data-pick="devin-way"]`);
+  await reload();
+  assert.equal(await section('devin-way'), 'Fresh');
+  assert.ok((await js(`[...document.querySelectorAll('nav .to-tribe')].map(a => a.textContent)`)).includes('Fresh'));
+  await openEpisodes();
+  await click(`${tribe('new-1')} .delete-tribe`);
+  assert.equal(await section('devin-way'), 'No tribe');
+  await click('#undo-tribe');
+  assert.equal(await section('devin-way'), 'Fresh');
+  assert.equal(await js(`document.querySelectorAll('.card').length`), 21);
+});
+
+test('the last player left is the winner', opts, async () => {
+  const all = await order();
+  await seed({ progress: { episodes: [{ out: all.slice(1) }] } });
+  assert.match(await text(`${card(all[0])} .out-flag`), /Winner/);
+  assert.equal(await js(`document.querySelectorAll('.card.out').length`), 20);
+  await openEpisodes();
+  assert.equal(await visible('#end-episode'), false);
+  assert.ok(await visible('#reopen-episode'));
+});
+
+test('a shared link can carry the season, view only', opts, async () => {
+  await seed(list);
+  await endEpisode('devin-way');
+  const link = await shareLink();
+  await seed({ general: 'mine' });
+  const before = await saved();
+  await openShared(link);
+  assert.match(await text(`${card('devin-way')} .out-flag`), /21st/);
+  assert.deepEqual(await chips('devin-way'), ['Pair', 'Trio']);
+  await openEpisodes();
+  assert.ok(await js(`['#end-episode', '#reopen-episode', '#add-tribe', '#merge-tribes', '.delete-tribe', '.edit-tribe', '.more', '.less'].every(s => !document.querySelector(s)?.checkVisibility())`));
+  assert.ok(await js(`[...document.querySelectorAll('.tribe-name')].every(b => b.readOnly) && [...document.querySelectorAll('.tribe-color')].every(b => b.disabled)`));
+  assert.equal(await saved(), before);
+  await click('#import');
+  const l = loaded();
+  await click('#import-confirm');
+  await l; await ready();
+  assert.match(await text(`${card('devin-way')} .out-flag`), /21st/);
+});
+
+test('episode results can be left out of a link, and my own are then kept', opts, async () => {
+  await seed(list);
+  await endEpisode('devin-way');
+  const link = await shareLink(`document.querySelector('#share-episodes').click()`);
+  await seed({ progress: { episodes: [{ out: ['ana-sani'] }] } });
+  await openShared(link);
+  assert.equal(await js(`document.querySelectorAll('.card.out').length`), 0);
+  assert.equal(await visible('[data-view="episode-view"]'), false);
+  await click('#import');
+  const l = loaded();
+  await click('#import-confirm');
+  await l; await ready();
+  assert.deepEqual(await js(`[...document.querySelectorAll('.card.out')].map(c => c.dataset.player)`), ['ana-sani']);
+});
+
+test('importing results without notes keeps my locked notes and alliances', opts, async () => {
+  await seed(list);
+  await endEpisode('devin-way');
+  const link = await shareLink(`for (const id of ['share-notes', 'share-alliances']) document.querySelector('#' + id).click()`);
+  await seed({ progress: { episodes: [{ out: ['brady-booker'], notes: { 'ana-sani': 'my own' }, alliances: [{ name: 'Mine', color: 0, members: ['ana-sani', 'devin-way'] }] }, { out: [], notes: { 'ana-sani': 'episode two' } }] } });
+  await openShared(link);
+  assert.equal(await js(`document.querySelectorAll('.history').length`), 0, 'private notes are not in the link');
+  assert.deepEqual(await chips('devin-way'), []);
+  await click('#import');
+  assert.match(await text('#import-question'), /after episode 1/i, 'says which locked notes would go');
+  const l = loaded();
+  await click('#import-confirm');
+  await l; await ready();
+  assert.equal(await js(`document.querySelector('${card('ana-sani')} .history p').textContent`), 'my own');
+  assert.deepEqual(await chips('devin-way'), ['Mine']);
+});
+
+test('the picture shows who is out only when results are included', opts, async () => {
+  const progress = { episodes: [{ out: ['devin-way'] }] };
+  const plain = await exportPng({}, false);
+  const left = await exportPng({ progress }, false);
+  const included = await exportPng({ progress }, false, 51, { episodes: true });
+  assert.ok(plain.png.equals(left.png));
+  assert.ok(!plain.png.equals(included.png));
+});
+
+const busy = {
+  ...list, notes: { 'ana-sani': 'New note for this episode' },
+  progress: {
+    episodes: [{ out: ['brady-booker'], notes: { 'ana-sani': 'Played well. '.repeat(12), 'brady-booker': 'Too loud' }, alliances: list.alliances }, { out: ['devin-way', 'mike-pinsky'], notes: { 'devin-way': 'Trusted the wrong people' }, alliances: list.alliances }],
+    tribeWins: { toka: 2 }, playerWins: { 'ana-sani': 2 },
+  },
+};
+
+test('the episodes view fits desktop and phone', { timeout: 30000 }, async () => {
+  for (const [name, width, height] of [['desktop', 1440, 1000], ['phone', 390, 844]]) {
+    for (const merge of [null, { name: 'Longname'.repeat(5), color: '#0f766e' }]) {
+      await size(width, height);
+      await seed({ ...busy, progress: { ...busy.progress, merge } });
+      await openEpisodes();
+      await js(`document.querySelectorAll('#past-episodes details').forEach(d => { d.open = true; }); document.querySelector('.edit-tribe')?.click(); document.querySelector('#out-picker button').click()`);
+      assert.deepEqual(await js(`document.documentElement.scrollWidth <= innerWidth ? [] : [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > ${width} + 1).map(e => e.tagName + '.' + e.className + '#' + e.id).slice(0, 8)`), [], `page at ${width}`);
+      assert.ok(await js(`(p => p.scrollWidth <= p.clientWidth)(document.querySelector('#rankings'))`), `panel at ${width}`);
+      if (!process.env.SHOTS) continue;
+      const shot = async part => {
+        await js('new Promise(r => setTimeout(r, 300))');
+        writeFileSync(join(process.env.SHOTS, `episodes-${name}${merge ? '-merged' : ''}-${part}.png`), Buffer.from((await send('Page.captureScreenshot', { captureBeyondViewport: part === 'panel', ...part === 'panel' && { clip: await js(`(p => { p.style.maxHeight = 'none'; const b = p.getBoundingClientRect(); return { x: b.x + scrollX, y: b.y + scrollY, width: b.width, height: Math.min(b.height, 3500), scale: 1 } })(document.querySelector('#rankings'))`) } })).data, 'base64'));
+      };
+      await shot('top');
+      await js(`document.querySelector('#out').scrollIntoView({ behavior: 'instant' })`);
+      await shot('out');
+      await shot('panel');
+    }
+  }
+});
