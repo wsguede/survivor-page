@@ -1,4 +1,4 @@
-// The season so far, as this visitor recorded it: episodes, who is out, tribes and wins.
+// The season so far, as this visitor recorded it: episodes, who is out, tribes, wins and idols.
 // This file only works on data. episodes.js shows it on the page.
 window.Progress = (() => {
   const NO_TRIBE = '#5a6665';
@@ -39,10 +39,12 @@ window.Progress = (() => {
       merge: from.merge && typeof from.merge === 'object' ? { name: title(from.merge.name), color: hex(from.merge.color) } : null,
       tribeWins: counts(from.tribeWins),
       playerWins: counts(from.playerWins),
+      // Idols each player holds now.
+      idols: counts(from.idols),
     };
   }
 
-  const isEmpty = p => !p.episodes.length && !p.tribes && !p.merge && !Object.keys(p.tribeWins).length && !Object.keys(p.playerWins).length;
+  const isEmpty = p => !p.episodes.length && !p.tribes && !p.merge && [p.tribeWins, p.playerWins, p.idols].every(c => !Object.keys(c).length);
   const outOrder = p => p.episodes.flatMap(e => e.out);
   const isOut = (p, id) => p.episodes.some(e => e.out.includes(id));
 

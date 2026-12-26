@@ -14,7 +14,7 @@ There is no framework, package manager, server code or database. The browser loa
 1. `seasons/index.js` lists all seasons.
 2. `share-code.js` packs and unpacks shared lists.
 3. `season.js` picks the season, loads `seasons/<number>/cast.js`, and builds the page.
-4. `progress.js` holds the rules for episodes, places, tribes and wins. It works on data only.
+4. `progress.js` holds the rules for episodes, places, tribes, wins and idols. It works on data only.
 5. `rankings.js` runs the ranking list, notes and alliances.
 6. `episodes.js` shows the Episodes view, and marks the cast cards and tribes.
 7. `export.js`, `qrcode.js` and `share.js` add PNG export, QR codes and sharing.

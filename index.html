@@ -133,9 +133,10 @@ nav .jump{background:#fbf5e6;color:#12383a}
 .out-flag{position:absolute;top:10px;right:10px;padding:7px 10px;border-radius:6px;background:var(--line);color:#fff;font-size:.95rem;font-weight:800;line-height:1.2;box-shadow:0 1px 4px #0006}
 .out-flag.winner{background:#ffe9b8;color:var(--ink)}
 .card.out img{filter:grayscale(1);opacity:.75}
-.out-line,.win-line{margin-top:6px;font-weight:700;font-size:.92rem}
+.out-line,.win-line,.idol-line{margin-top:6px;font-weight:700;font-size:.92rem}
 .out-line,.rank-out{color:var(--line)}
-.rank-out{display:block;font-size:.84rem;font-weight:700}
+.idol-line,.rank-idol{color:#7a4a00}
+.rank-out,.rank-idol{display:block;font-size:.84rem;font-weight:700}
 #ranking>.out .rank-row img,.member.out img{filter:grayscale(1);opacity:.7}
 #ranking>.out strong,.member.out{color:var(--soft)}
 .history{margin-top:12px;font-size:.92rem;overflow-wrap:anywhere}
@@ -148,7 +149,7 @@ nav .jump{background:#fbf5e6;color:#12383a}
 .box .hint{margin:4px 0 0}
 #episode-view .picker{margin:12px 0}
 #episode-view .picker [aria-pressed=true]{background:var(--pick,var(--line));border-color:var(--pick,var(--line));color:var(--pick-text,#fff)}
-#episode-view .out-order,#player-wins{list-style:none;padding:0;margin:10px 0;display:grid;gap:8px}
+#episode-view .out-order,.counters{list-style:none;padding:0;margin:10px 0;display:grid;gap:8px}
 .out-order li{font-weight:600}
 .main-button{border:0;border-radius:6px;background:#12383a;color:#fbf5e6;font:inherit;font-weight:700;padding:9px 16px;cursor:pointer}
 .main-button:hover{background:#1d5154}

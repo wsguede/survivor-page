@@ -60,12 +60,15 @@ test('damaged or hostile data is left out', () => {
     merge: { name: 'M', color: 'red;}' },
     tribeWins: { red: 2, two: -1, x: 'y' },
     playerWins: { a: 1.5 },
+    idols: { a: 2, b: 0, c: 'x' },
   });
   assert.deepEqual(plain(P.outOrder(p)), ['a', 'b', 'c', 'd'], 'one player always stays in');
   assert.deepEqual(plain(p.tribes), [{ id: 'red', name: '', color: P.NO_TRIBE, members: ['a'] }, { id: 'two', name: 'Two', color: '#aabbcc', members: ['b'] }]);
   assert.equal(p.merge.color, P.NO_TRIBE);
   assert.deepEqual(plain(p.tribeWins), { red: 2 });
   assert.deepEqual(plain(p.playerWins), {});
+  assert.deepEqual(plain(p.idols), { a: 2 });
+  assert.equal(P.isEmpty(read({ idols: { a: 1 } })), false, 'idols alone are worth sharing');
   assert.equal(P.count(p.tribeWins, 'constructor'), 0);
 });
 

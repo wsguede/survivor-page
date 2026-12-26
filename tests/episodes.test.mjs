@@ -136,6 +136,42 @@ test('individual wins open only after the merge', opts, async () => {
   assert.ok(await visible(tribe('toka')), 'the tribes come back');
 });
 
+test('idols can be given to players, before and after the merge', opts, async () => {
+  await openEpisodes();
+  const holders = () => js(`[...document.querySelectorAll('#idol-holders [data-player]')].map(e => e.dataset.player)`);
+  assert.deepEqual(await holders(), []);
+  await click('#add-idol');
+  await click('#idol-picker [data-idol="ana-sani"]');
+  await click('#idol-picker [data-idol="devin-way"]');
+  await click('#idol-holders [data-player="ana-sani"] .more');
+  await reload();
+  assert.equal(await text(`${card('ana-sani')} .idol-line`), 'Has 2 idols');
+  assert.match(await text('[data-id="ana-sani"] .rank-idol'), /2 idols/);
+  assert.equal(await text(`${card('devin-way')} .idol-line`), 'Has 1 idol');
+  await openEpisodes();
+  await click('#merge-tribes');
+  await click('#idol-holders [data-player="ana-sani"] .less');
+  await click('#idol-holders [data-player="ana-sani"] .less');
+  assert.deepEqual(await holders(), ['devin-way']);
+  assert.equal(await text(`${card('ana-sani')} .idol-line`), null, 'a played idol is gone');
+  assert.ok(await js(`document.activeElement.matches('#add-idol')`), 'keyboard users keep their place');
+  // An idol leaves the game with its holder.
+  await endEpisode('devin-way');
+  assert.equal(await text(`${card('devin-way')} .idol-line`), 'Left with 1 idol');
+  assert.deepEqual(await holders(), []);
+  await click('#reopen-episode');
+  assert.deepEqual(await holders(), ['devin-way']);
+});
+
+test('a shared link shows idols, view only', opts, async () => {
+  await seed({ progress: { idols: { 'ana-sani': 1 } } });
+  await openShared(await shareLink());
+  await openEpisodes();
+  assert.equal(await text(`${card('ana-sani')} .idol-line`), 'Has 1 idol');
+  assert.ok(await visible('#idol-holders [data-player="ana-sani"]'));
+  assert.ok(await js(`['#add-idol', '#idol-holders .more', '#idol-holders .less'].every(s => !document.querySelector(s))`));
+});
+
 test('tribes and their players can be changed, added and removed', opts, async () => {
   await openEpisodes();
   await click('#add-tribe');
@@ -237,7 +273,7 @@ const busy = {
   ...list, notes: { 'ana-sani': 'New note for this episode' },
   progress: {
     episodes: [{ out: ['brady-booker'], notes: { 'ana-sani': 'Played well. '.repeat(12), 'brady-booker': 'Too loud' }, alliances: list.alliances }, { out: ['devin-way', 'mike-pinsky'], notes: { 'devin-way': 'Trusted the wrong people' }, alliances: list.alliances }],
-    tribeWins: { toka: 2 }, playerWins: { 'ana-sani': 2 },
+    tribeWins: { toka: 2 }, playerWins: { 'ana-sani': 2 }, idols: { 'ana-sani': 1, 'angelica-loblack': 2 },
   },
 };
 
@@ -247,7 +283,7 @@ test('the episodes view fits desktop and phone', { timeout: 30000 }, async () =>
       await size(width, height);
       await seed({ ...busy, progress: { ...busy.progress, merge } });
       await openEpisodes();
-      await js(`document.querySelectorAll('#past-episodes details').forEach(d => { d.open = true; }); document.querySelector('.edit-tribe')?.click(); document.querySelector('#out-picker button').click()`);
+      await js(`document.querySelectorAll('#past-episodes details').forEach(d => { d.open = true; }); document.querySelector('.edit-tribe')?.click(); document.querySelector('#out-picker button').click(); document.querySelector('#add-idol').click()`);
       assert.deepEqual(await js(`document.documentElement.scrollWidth <= innerWidth ? [] : [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > ${width} + 1).map(e => e.tagName + '.' + e.className + '#' + e.id).slice(0, 8)`), [], `page at ${width}`);
       assert.ok(await js(`(p => p.scrollWidth <= p.clientWidth)(document.querySelector('#rankings'))`), `panel at ${width}`);
       if (!process.env.SHOTS) continue;
