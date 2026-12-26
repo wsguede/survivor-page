@@ -135,10 +135,22 @@ nav .jump{background:#fbf5e6;color:#12383a}
 .out-flag{position:absolute;top:10px;right:10px;padding:7px 10px;border-radius:6px;background:var(--line);color:#fff;font-size:.95rem;font-weight:800;line-height:1.2;box-shadow:0 1px 4px #0006}
 .out-flag.winner{background:#ffe9b8;color:var(--ink)}
 .card.out img{filter:grayscale(1);opacity:.75}
-.out-line,.win-line,.idol-line{margin-top:6px;font-weight:700;font-size:.92rem}
+.out-line,.win-line{margin-top:6px;font-weight:700;font-size:.92rem}
 .out-line,.rank-out{color:var(--line)}
-.idol-line,.rank-idol{color:#7a4a00}
-.rank-out,.rank-idol{display:block;font-size:.84rem;font-weight:700}
+.idols{position:relative;height:0}
+.idols>div{position:absolute;right:8px;bottom:13px;left:8px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px}
+.idol{display:grid;place-items:center;flex:none;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:#0d2b2dd9;color:#fbf5e6;box-shadow:0 1px 4px #0006}
+button.idol{cursor:pointer}
+button.idol:hover{background:#1d5154}
+button.idol:focus-visible{outline:3px solid #fff;outline-offset:1px;box-shadow:0 0 0 6px #12383a}
+.idol:disabled{opacity:.5;cursor:default}
+.idol svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.idol.empty svg{stroke-dasharray:2.4 2.2}
+.idol.filled svg{fill:#f5b916;stroke:#3d2500}
+.rank-idols{display:flex;flex-wrap:wrap;gap:3px;margin:3px 0 1px}
+.rank-idols .idol{width:22px;height:22px;box-shadow:none}
+.rank-idols svg{width:17px;height:17px}
+.rank-out{display:block;font-size:.84rem;font-weight:700}
 #ranking>.out .rank-row img,.member.out img{filter:grayscale(1);opacity:.7}
 #ranking>.out strong,.member.out{color:var(--soft)}
 .history{margin-top:12px;font-size:.92rem;overflow-wrap:anywhere}
@@ -181,7 +193,7 @@ nav .jump{background:#fbf5e6;color:#12383a}
 .card-note:focus-visible{outline:2px solid #12383a;outline-offset:1px}
 footer{text-align:center;padding:0 24px 40px;color:var(--soft);font-size:.88rem}
 @media(max-width:960px){#shared-banner{position:static}.view-only section,.view-only #rankings{scroll-margin-top:0}.layout{grid-template-columns:minmax(0,1fr)}#rankings,.view-only #rankings{position:static;max-height:none;overflow:visible;padding:0 24px 48px}}
-@media(max-width:520px){.grid{grid-template-columns:1fr 1fr;gap:12px}main,#rankings{padding-inline:14px}.info{padding:10px 12px 14px}.out-flag{right:6px;padding:6px 7px;font-size:.84rem}.badge{left:6px}}
+@media(max-width:520px){.grid{grid-template-columns:1fr 1fr;gap:12px}main,#rankings{padding-inline:14px}.info{padding:10px 12px 14px}.idols>div{right:5px;left:5px;gap:4px}.idol{width:34px;height:34px}.out-flag{right:6px;padding:6px 7px;font-size:.84rem}.badge{left:6px}}
 </style>
 </head>
 <body>
@@ -273,6 +285,8 @@ footer{text-align:center;padding:0 24px 40px;color:var(--soft);font-size:.88rem}
   </div>
   <button type="button" class="plain" id="share-close">Close</button>
 </dialog>
+<p id="idol-live" class="sr" role="status"></p>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><symbol id="idol-shape" viewBox="0 0 24 24"><path d="M6 8 4.5 2.5 9 5l3-3.5L15 5l4.5-2.5L18 8v8c0 3.5-2.5 6-6 6s-6-2.5-6-6zM8 11h2.5M13.5 11H16M12 12v3M9 18h6"/></symbol></svg>
 <noscript>This page needs JavaScript.</noscript>
 <!-- One page serves every season: index.html?season=51. Data is in seasons/<number>/. -->
 <script src="seasons/index.js"></script>

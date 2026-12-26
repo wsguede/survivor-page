@@ -188,29 +188,59 @@ test('the ranking order is locked once the first episode ends', opts, async () =
   assert.ok(await visible('.handle'), 'free again after episode 1 is opened again');
 });
 
-test('idols can be given to players, before and after the merge', opts, async () => {
+const idolsOn = id => js(`document.querySelectorAll('${card(id)} .idols .idol.filled').length`);
+const idolsInList = id => js(`document.querySelectorAll('[data-id="${id}"] .rank-idols .idol.filled').length`);
+
+test('idols are added and taken away on the photo', opts, async () => {
+  const add = `${card('ana-sani')} .idol.empty`, take = `${card('ana-sani')} .idol.filled`;
+  // The empty idol is in the bottom right corner of the photo.
+  const inCorner = () => js(`(() => { const i = document.querySelector('${card('ana-sani')} img').getBoundingClientRect(), b = document.querySelector('${add}').getBoundingClientRect(); return i.right - b.right >= 0 && i.right - b.right < 16 && i.bottom - b.bottom >= 0 && i.bottom - b.bottom < 24; })()`);
+  assert.ok(await inCorner());
+  assert.equal(await idolsOn('ana-sani'), 0);
+  await js(`document.querySelector('${add}').scrollIntoView({ block: 'center', behavior: 'instant' })`);
+  const before = await js('scrollY');
+  await js(`document.querySelector('${add}').focus()`);
+  await click(add);
+  await click(add);
+  assert.equal(await js('scrollY'), before, 'the page stays in place');
+  assert.ok(await js(`document.activeElement.matches('${add}')`), 'keyboard users keep their place');
+  assert.equal(await idolsOn('ana-sani'), 2);
+  assert.equal(await idolsInList('ana-sani'), 2);
+  assert.ok(await inCorner());
+  assert.ok(await js(`(l => l.length === 2 && l.every(e => e.getBoundingClientRect().right <= document.querySelector('${add}').getBoundingClientRect().left))([...document.querySelectorAll('${take}')])`), 'filled idols are to the left');
+  assert.match(await js(`document.querySelector('${add}').getAttribute('aria-label')`), /Ana Sani/);
+  assert.doesNotMatch(await text(card('ana-sani')), /idol/i, 'no text about idols');
+  await reload();
+  assert.equal(await idolsOn('ana-sani'), 2);
+  await click(take);
+  assert.equal(await idolsOn('ana-sani'), 1);
+  assert.equal(await idolsInList('ana-sani'), 1);
+  await click(take);
+  await reload();
+  assert.equal(await idolsOn('ana-sani'), 0);
+  for (let i = 0; i < 9; i++) await click(add);
+  assert.equal(await js(`document.querySelector('${add}').disabled`), true, 'nine at most');
+  await size(390, 844);
+  assert.ok(await inCorner());
+  assert.ok(await js(`(i => [...document.querySelectorAll('${card('ana-sani')} .idol')].every(e => { const b = e.getBoundingClientRect(); return b.left >= i.left && b.top >= i.top; }))(document.querySelector('${card('ana-sani')} img').getBoundingClientRect())`), 'all fit the photo on a phone');
+});
+
+test('the Idols list and the cards stay in step', opts, async () => {
   await openEpisodes();
   const holders = () => js(`[...document.querySelectorAll('#idol-holders [data-player]')].map(e => e.dataset.player)`);
-  assert.deepEqual(await holders(), []);
+  await click(`${card('ana-sani')} .idol.empty`);
+  assert.deepEqual(await holders(), ['ana-sani']);
   await click('#add-idol');
-  await click('#idol-picker [data-idol="ana-sani"]');
   await click('#idol-picker [data-idol="devin-way"]');
-  await click('#idol-holders [data-player="ana-sani"] .more');
-  await reload();
-  assert.equal(await text(`${card('ana-sani')} .idol-line`), 'Has 2 idols');
-  assert.match(await text('[data-id="ana-sani"] .rank-idol'), /2 idols/);
-  assert.equal(await text(`${card('devin-way')} .idol-line`), 'Has 1 idol');
-  await openTribes();
-  await click('#merge-tribes');
-  await openEpisodes();
-  await click('#idol-holders [data-player="ana-sani"] .less');
+  assert.equal(await idolsOn('devin-way'), 1);
   await click('#idol-holders [data-player="ana-sani"] .less');
   assert.deepEqual(await holders(), ['devin-way']);
-  assert.equal(await text(`${card('ana-sani')} .idol-line`), null, 'a played idol is gone');
-  assert.ok(await js(`document.activeElement.matches('#add-idol')`), 'keyboard users keep their place');
+  assert.equal(await idolsOn('ana-sani'), 0);
+  assert.ok(await js(`document.activeElement.matches('#add-idol')`));
   // An idol leaves the game with its holder.
   await endEpisode('devin-way');
-  assert.equal(await text(`${card('devin-way')} .idol-line`), 'Left with 1 idol');
+  assert.equal(await idolsOn('devin-way'), 1);
+  assert.equal(await js(`document.querySelectorAll('${card('devin-way')} .idols button').length`), 0);
   assert.deepEqual(await holders(), []);
   await click('#reopen-episode');
   assert.deepEqual(await holders(), ['devin-way']);
@@ -219,8 +249,10 @@ test('idols can be given to players, before and after the merge', opts, async ()
 test('a shared link shows idols, view only', opts, async () => {
   await seed({ progress: { idols: { 'ana-sani': 1 } } });
   await openShared(await shareLink());
+  assert.equal(await idolsOn('ana-sani'), 1);
+  assert.equal(await idolsInList('ana-sani'), 1);
+  assert.equal(await js(`document.querySelectorAll('.idols button, .idol.empty').length`), 0);
   await openEpisodes();
-  assert.equal(await text(`${card('ana-sani')} .idol-line`), 'Has 1 idol');
   assert.ok(await visible('#idol-holders [data-player="ana-sani"]'));
   assert.ok(await js(`['#add-idol', '#idol-holders .more', '#idol-holders .less'].every(s => !document.querySelector(s))`));
 });
@@ -386,7 +418,7 @@ const busy = {
   ...list, notes: { 'ana-sani': 'New note for this episode' },
   progress: {
     episodes: [{ out: ['brady-booker'], notes: { 'ana-sani': 'Played well. '.repeat(12), 'brady-booker': 'Too loud' }, alliances: list.alliances }, { out: ['devin-way', 'mike-pinsky'], dnf: { 'mike-pinsky': 'Hurt a knee in the water challenge, and the doctor took him out of the game.' }, notes: { 'devin-way': 'Trusted the wrong people' }, alliances: list.alliances }],
-    tribeWins: { toka: 2 }, playerWins: { 'ana-sani': 2 }, idols: { 'ana-sani': 1, 'angelica-loblack': 2 },
+    tribeWins: { toka: 2 }, playerWins: { 'ana-sani': 2 }, idols: { 'ana-sani': 1, 'angelica-loblack': 2, 'devin-way': 1 },
   },
 };
 
@@ -414,6 +446,8 @@ test('the episodes view fits desktop and phone', { timeout: 30000 }, async () =>
       await shot('panel');
       await openTribes();
       await shot('tribes-panel');
+      await click('.views [data-view="ranking-view"]');
+      await shot('ranks-panel');
     }
   }
 });

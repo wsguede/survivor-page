@@ -11,6 +11,8 @@
   let leaving = [];
   // What happened to the picked players who did not finish.
   let dnf = {};
+  let refreshIdolBox = () => {};
+  const idolLive = document.querySelector('#idol-live');
   const summary = document.querySelector('#summary'), startingSummary = summary.textContent;
 
   const progress = () => Rankings.current().progress;
@@ -31,8 +33,59 @@
 
   // ---- The cast cards and the ranking list ----
 
-  function showPlayer(id, left, winner) {
+  function idolIcon(tag, kind, props = {}) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', '#idol-shape');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.append(use);
+    return el(tag, { className: `idol ${kind}`, ...props }, svg);
+  }
+
+  function setIdols(id, count) {
+    const { idols } = progress(), { card, name } = players.get(id);
+    if (count) idols[id] = Math.min(count, Progress.MAX_IDOLS); else delete idols[id];
+    save();
+    // Only this card changes, so the page does not move.
+    showPlayer(id);
+    showSummary();
+    refreshIdolBox();
+    idolLive.textContent = `${name} has ${plural(Progress.count(idols, id), 'idol')}`;
+    return card;
+  }
+
+  // Idols at the bottom of the photo. The empty one adds an idol, and a filled one takes it away.
+  function showIdols(id, isOut, mark) {
+    const { card, name } = players.get(id), count = Progress.count(progress().idols, id);
+    const fixed = viewOnly || isOut;
+    if (count) {
+      const inList = mark('span', 'rank-idols', '');
+      inList.append(...Array.from({ length: count }, () => idolIcon('span', 'filled')), el('span', { className: 'sr', textContent: plural(count, 'idol') }));
+      document.querySelector(`#ranking > li[data-id="${id}"] strong`).after(inList);
+    }
+    if (fixed && !count) return;
+    const icons = Array.from({ length: count }, () => {
+      if (fixed) return idolIcon('span', 'filled');
+      const take = idolIcon('button', 'filled', { type: 'button', title: 'Take this idol away' });
+      take.setAttribute('aria-label', `Take an idol away from ${name}`);
+      take.addEventListener('click', () => setIdols(id, count - 1).querySelector('.idol').focus({ preventScroll: true }));
+      return take;
+    });
+    if (fixed) icons.push(el('span', { className: 'sr', textContent: plural(count, 'idol') }));
+    else {
+      const add = idolIcon('button', 'empty', { type: 'button', title: 'Add an idol', disabled: count >= Progress.MAX_IDOLS });
+      add.setAttribute('aria-label', `Give an idol to ${name}`);
+      add.addEventListener('click', () => setIdols(id, count + 1).querySelector('.idol.empty').focus({ preventScroll: true }));
+      icons.push(add);
+    }
+    const strip = mark('div', 'idols', '');
+    strip.append(el('div', {}, ...icons));
+    card.querySelector('.info').before(strip);
+  }
+
+  function showPlayer(id) {
     const p = progress(), { card, name } = players.get(id);
+    const left = Progress.exit(p, id, total), winner = !left && active().length === 1;
     const row = document.querySelector(`#ranking > li[data-id="${id}"]`);
     const tribe = tribes().find(t => t.members.includes(id));
     // Players who are out keep the color of their last tribe.
@@ -54,18 +107,14 @@
     const title = [...card.querySelectorAll('h3')].find(h => h.textContent === name);
     const wins = p.merge ? Progress.count(p.playerWins, id) : 0;
     if (wins) title.after(mark('p', 'win-line', plural(wins, 'individual win')));
-    const idols = Progress.count(p.idols, id);
-    if (idols) {
-      title.after(mark('p', 'idol-line', `${left ? 'Left with' : 'Has'} ${plural(idols, 'idol')}`));
-      if (!left) row.querySelector('strong').after(mark('span', 'rank-idol', plural(idols, 'idol')));
-    }
+    showIdols(id, Boolean(left), mark);
     if (left?.dnf?.trim()) title.after(mark('p', 'dnf-line', left.dnf));
     if (left) title.after(mark('p', 'out-line', `${left.place ? 'Out' : 'Did not finish: left'} in episode ${left.episode}${tribe ? `, last tribe: ${nameOf(tribe)}` : ''}`));
   }
 
   function showCast() {
     const p = progress(), left = active(), cards = ids => ids.map(id => players.get(id).card);
-    players.forEach((_, id) => showPlayer(id, Progress.exit(p, id, total), left.length === 1 && left[0] === id));
+    players.forEach((_, id) => showPlayer(id));
     const groups = p.merge
       ? [{ id: 'merged', name: nameOf(p.merge), color: p.merge.color, note: plural(left.length, 'castaway'), cards: cards(left) }]
       : tribes().map(t => {
@@ -77,6 +126,11 @@
     const out = Progress.outOrder(p).reverse();
     if (out.length) groups.push({ id: 'out', name: 'Out of the game', color: '#3b4544', note: plural(out.length, 'castaway'), cards: cards(out) });
     Cast.showGroups(groups);
+    showSummary();
+  }
+
+  function showSummary() {
+    const p = progress(), left = active();
     summary.textContent = Progress.isEmpty(p) ? startingSummary : [
       SEASON.number <= 40 && `Season ${SEASON.number}`, `${left.length} of ${total} castaways left`, left.length > 1 && `Episode ${p.episodes.length + 1}`,
     ].filter(Boolean).join(' · ');
@@ -183,10 +237,10 @@
   }
 
   // A count with buttons to change it.
-  function counter(wins, id, label, about, thing = 'win', after = () => {}) {
+  function counter(wins, id, label, about, thing = 'win', max = 999, after = () => {}) {
     const number = el('span', { className: 'win-count', textContent: Progress.count(wins, id) });
     const step = by => () => {
-      const next = Math.min(999, Math.max(0, Progress.count(wins, id) + by));
+      const next = Math.min(max, Math.max(0, Progress.count(wins, id) + by));
       if (next) wins[id] = next; else delete wins[id];
       number.textContent = next;
       changed();
@@ -299,7 +353,7 @@
       holders.replaceChildren(...holding.map(id => {
         const { name } = players.get(id);
         // The row goes away with the last idol, so the focus moves to a button that stays.
-        const li = el('li', { className: 'wins' }, ...counter(idols, id, [photo(id), name], name, 'idol', now => { if (!now) { refresh(); add.focus(); } }));
+        const li = el('li', { className: 'wins' }, ...counter(idols, id, [photo(id), name], name, 'idol', Progress.MAX_IDOLS, now => { if (!now) { refresh(); add.focus(); } }));
         li.dataset.player = id;
         return li;
       }));
@@ -309,13 +363,12 @@
       const pick = el('button', { type: 'button', title: `Give an idol to ${players.get(id).name}` }, photo(id), players.get(id).short);
       pick.dataset.idol = id;
       pick.addEventListener('click', () => {
-        idols[id] = Math.min(999, Progress.count(idols, id) + 1);
-        refresh();
-        changed();
+        setIdols(id, Progress.count(idols, id) + 1);
       });
       return pick;
     }));
     refresh();
+    refreshIdolBox = refresh;
     return el('div', { className: 'box' }, el('h3', { textContent: 'Idols' }),
       ...viewOnly ? [] : [el('p', { className: 'hint', textContent: 'Take an idol away when it is played or lost.' })],
       holders, ...viewOnly ? [] : [add, picker]);

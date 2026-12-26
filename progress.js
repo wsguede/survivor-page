@@ -1,6 +1,8 @@
 // The season so far, as this visitor recorded it: episodes, who is out, tribes, wins and idols.
 // This file only works on data. episodes.js shows it on the page.
 window.Progress = (() => {
+  // More icons than this do not fit on a photo.
+  const MAX_IDOLS = 9;
   const NO_TRIBE = '#5a6665';
   const MERGED = { name: 'Merged tribe', color: '#0f766e' };
   const object = value => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
@@ -43,7 +45,7 @@ window.Progress = (() => {
       tribeWins: counts(from.tribeWins),
       playerWins: counts(from.playerWins),
       // Idols each player holds now.
-      idols: counts(from.idols),
+      idols: Object.fromEntries(Object.entries(counts(from.idols)).map(([id, n]) => [id, Math.min(n, MAX_IDOLS)])),
     };
   }
 
@@ -118,5 +120,5 @@ window.Progress = (() => {
     }
   }
 
-  return { NO_TRIBE, MERGED, read, isEmpty, count, outOrder, isOut, exit, result, ordinal, endEpisode, reopenEpisode, tribes, ownTribes, addTribe, move };
+  return { MAX_IDOLS, NO_TRIBE, MERGED, read, isEmpty, count, outOrder, isOut, exit, result, ordinal, endEpisode, reopenEpisode, tribes, ownTribes, addTribe, move };
 })();
