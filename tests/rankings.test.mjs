@@ -7,10 +7,13 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import vm from 'node:vm';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const BROWSER = process.env.BROWSER ?? '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
-const PAGE = new URL('../index.html', import.meta.url).href;
+// Set SITE_DIR to test another copy of the site, such as the built one in dist.
+const SITE = process.env.SITE_DIR ? pathToFileURL(resolve(process.env.SITE_DIR) + '/') : new URL('../', import.meta.url);
+const PAGE = new URL('index.html', SITE).href;
 let proc, ws, profile, seq = 0;
 const pending = new Map(), waiters = [];
 
@@ -53,7 +56,7 @@ async function exportPng(saved, withNotes, season = 51) {
 
 before(async () => {
   profile = mkdtempSync(join(tmpdir(), 'survivor-test-'));
-  proc = spawn(BROWSER, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', 'about:blank']);
+  proc = spawn(BROWSER, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', ...(process.env.BROWSER_ARGS ?? '').split(' ').filter(Boolean), 'about:blank']);
   const port = await new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error('browser did not start')), 20000);
     proc.on('error', reject);
@@ -310,7 +313,7 @@ test('alliances with long names and every player fit the panel', opts, async () 
   }
 });
 
-const ROOT = new URL('../seasons/', import.meta.url);
+const ROOT = new URL('seasons/', SITE);
 function readData(file) {
   const window = {};
   vm.runInNewContext(readFileSync(new URL(file, ROOT), 'utf8'), { window });
@@ -554,11 +557,10 @@ test('a very long share still has a link, but no QR code', opts, async () => {
 });
 
 test('sharing works from a website, where the QR code holds the same link', opts, async () => {
-  const root = new URL('../', import.meta.url);
   const server = createServer((request, response) => {
     const path = new URL(request.url, 'http://x').pathname.replace(/^\/$/, '/index.html');
     try {
-      const body = readFileSync(new URL('.' + path, root));
+      const body = readFileSync(new URL('.' + path, SITE));
       response.setHeader('content-type', path.endsWith('.js') ? 'text/javascript' : path.endsWith('.html') ? 'text/html; charset=utf-8' : 'image/jpeg');
       response.end(body);
     } catch { response.statusCode = 404; response.end(); }
@@ -585,11 +587,11 @@ test('sharing works from a website, where the QR code holds the same link', opts
 });
 
 test('search engines and AI crawlers are told to stay away', () => {
-  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('index.html', SITE), 'utf8');
   const head = page.slice(0, page.indexOf('</head>'));
   const rules = head.match(/<meta name="robots" content="([^"]+)">/)?.[1].split(/,\s*/) ?? [];
   for (const rule of ['noindex', 'nofollow', 'noarchive', 'nosnippet', 'noimageindex', 'noai', 'noimageai']) assert.ok(rules.includes(rule), rule);
-  const robots = readFileSync(new URL('../robots.txt', import.meta.url), 'utf8').replace(/^#.*\n/gm, '');
+  const robots = readFileSync(new URL('robots.txt', SITE), 'utf8').replace(/^#.*\n/gm, '');
   const groups = robots.trim().split(/\n\s*\n/);
   for (const group of groups) assert.match(group, /^(User-agent: \S+\n)+Disallow: \/$/);
   for (const agent of ['*', 'GPTBot', 'ClaudeBot', 'Google-Extended', 'CCBot', 'PerplexityBot']) assert.ok(robots.includes(`User-agent: ${agent}\n`), agent);
