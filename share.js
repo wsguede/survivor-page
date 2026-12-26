@@ -122,6 +122,8 @@
     if ($('#share-episodes').checked && !Progress.isEmpty(progress)) {
       list.progress = {
         ...progress,
+        // Picks are not results until the episode ends.
+        open: { out: progress.open.out, dnf: Object.fromEntries(progress.open.out.map(id => [id, progress.open.dnf[id]])) },
         episodes: progress.episodes.map(e => ({ out: e.out, dnf: e.dnf, ...list.notes && { notes: e.notes }, ...list.alliances && { alliances: e.alliances } })),
       };
     }

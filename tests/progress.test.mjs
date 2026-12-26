@@ -41,6 +41,36 @@ test('a player who did not finish has no place, and nobody else moves', () => {
   assert.equal(p.episodes[0].dnf.c.length, 500);
 });
 
+test('a player can be marked DNF while the episode is still open', () => {
+  const mine = list(), p = mine.progress, exits = ids => ids.map(id => plain(P.exit(p, id, 5)));
+  P.endEpisode(mine, ['c']);
+  p.open.picked = ['e', 'a'];
+  P.markDnf(p, 'a', 'Hurt a knee');
+  assert.deepEqual(plain(p.open), { out: ['a'], dnf: { a: 'Hurt a knee' }, picked: ['e'] });
+  assert.ok(P.isOut(p, 'a'));
+  assert.deepEqual(exits(['a', 'e']), [{ episode: 2, place: null, dnf: 'Hurt a knee' }, null]);
+  P.markDnf(p, 'a', 'Hurt an ankle');
+  assert.deepEqual(plain(p.open.out), ['a'], 'marking again only changes the comment');
+  P.endEpisode(mine, p.open.picked, p.open.dnf);
+  assert.deepEqual(exits(['c', 'a', 'e']), [{ episode: 1, place: 5 }, { episode: 2, place: null, dnf: 'Hurt an ankle' }, { episode: 2, place: 3 }]);
+  assert.deepEqual(plain(p.open), { out: [], dnf: {}, picked: [] });
+  // Opening it again keeps the order: DNF players who left first are still out, and the rest are picked.
+  P.markDnf(p, 'b', 'Newer');
+  P.reopenEpisode(mine);
+  assert.deepEqual(plain(p.open), { out: ['a'], dnf: { a: 'Hurt an ankle', b: 'Newer' }, picked: ['e', 'b'] });
+  P.undoDnf(p, 'a');
+  assert.equal(P.isOut(p, 'a'), false);
+  assert.deepEqual(plain(p.open.dnf), { b: 'Newer' });
+});
+
+test('damaged data about the open episode is left out', () => {
+  for (const bad of [undefined, 'x', { out: 5, picked: {}, dnf: [] }]) assert.deepEqual(plain(read({ open: bad }).open), { out: [], dnf: {}, picked: [] });
+  const p = read({ episodes: [{ out: ['a'] }], open: { out: ['a', 'b', 'b', 'x'], picked: ['b', 'c', 'c', 'd', 'e'], dnf: { c: 'why', e: 5, a: 'x' } } });
+  assert.deepEqual(plain(p.open), { out: ['b'], dnf: { c: 'why', b: '' }, picked: ['c', 'd'] }, 'one player always stays in');
+  assert.equal(P.isEmpty(read({ open: { picked: ['a'] } })), true, 'a pick is not a result yet');
+  assert.equal(P.isEmpty(read({ open: { out: ['a'] } })), false);
+});
+
 test('ending an episode locks notes and ends alliances with one player left', () => {
   const mine = list();
   P.endEpisode(mine, ['a']);

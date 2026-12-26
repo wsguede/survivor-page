@@ -7,10 +7,6 @@
   const statuses = document.querySelectorAll('#episode-status, #tribe-status');
   const [tribeStatus, episodeStatus] = statuses;
   const total = players.size;
-  // Players picked as out, in order. Saved only when the episode ends.
-  let leaving = [];
-  // What happened to the picked players who did not finish.
-  let dnf = {};
   let refreshIdolBox = () => {};
   const idolLive = document.querySelector('#idol-live');
   const summary = document.querySelector('#summary'), startingSummary = summary.textContent;
@@ -83,6 +79,30 @@
     card.querySelector('.info').before(strip);
   }
 
+  // Asks what happened, on the card itself. Also used to change the comment later.
+  function openDnfForm(id) {
+    const { card, name } = players.get(id), { open } = progress(), marked = open.out.includes(id);
+    card.querySelector('.dnf-form')?.remove();
+    const comment = el('textarea', { rows: 3, maxLength: 500, value: open.dnf[id] ?? '', placeholder: 'What happened?' });
+    comment.setAttribute('aria-label', `What happened to ${name}`);
+    const form = el('div', { className: 'dnf-form' }, comment, el('div', { className: 'dnf-buttons' },
+      button(marked ? 'Save' : 'Mark DNF', () => {
+        Progress.markDnf(progress(), id, comment.value);
+        form.remove();
+        rebuild();
+        // The card moves to the players who are out, so follow it.
+        const undo = card.querySelector('.dnf-undo');
+        undo.focus({ preventScroll: true });
+        undo.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }, { className: 'main-button' }),
+      button('Cancel', () => {
+        form.remove();
+        card.querySelector('.dnf-button, .dnf-edit')?.focus();
+      }, { className: 'plain dnf-cancel' })));
+    card.querySelector('h3').after(form);
+    comment.focus();
+  }
+
   function showPlayer(id) {
     const p = progress(), { card, name } = players.get(id);
     const left = Progress.exit(p, id, total), winner = !left && active().length === 1;
@@ -104,10 +124,35 @@
       card.querySelector('.badge').after(mark('span', winner ? 'out-flag winner' : 'out-flag', winner ? 'Winner' : place));
       row.querySelector('strong').after(mark('span', 'rank-out', winner ? 'Winner' : place));
     }
+    if (!left && !winner && !viewOnly) {
+      const ask = mark('button', 'dnf-button', 'DNF');
+      ask.type = 'button';
+      ask.title = 'Did not finish, for example because of an injury';
+      ask.setAttribute('aria-label', `Mark ${name} as DNF, did not finish`);
+      ask.addEventListener('click', () => openDnfForm(id));
+      card.querySelector('.badge').after(ask);
+    }
+    // Only a DNF in the open episode can be changed here. Ended episodes are locked.
+    const editable = p.open.out.includes(id) && !viewOnly;
+    if (winner || (left && !editable)) card.querySelector('.dnf-form')?.remove();
     const title = [...card.querySelectorAll('h3')].find(h => h.textContent === name);
     const wins = p.merge ? Progress.count(p.playerWins, id) : 0;
     if (wins) title.after(mark('p', 'win-line', plural(wins, 'individual win')));
     showIdols(id, Boolean(left), mark);
+    if (editable) {
+      const buttons = mark('div', 'dnf-buttons', '');
+      const edit = button('Edit comment', () => openDnfForm(id), { className: 'plain dnf-edit' });
+      const undo = button('Undo DNF', () => {
+        Progress.undoDnf(progress(), id);
+        card.querySelector('.dnf-form')?.remove();
+        rebuild();
+        const again = card.querySelector('.dnf-button');
+        again.focus({ preventScroll: true });
+        again.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }, { className: 'plain dnf-undo' });
+      buttons.append(edit, undo);
+      title.after(buttons);
+    }
     if (left?.dnf?.trim()) title.after(mark('p', 'dnf-line', left.dnf));
     if (left) title.after(mark('p', 'out-line', `${left.place ? 'Out' : 'Did not finish: left'} in episode ${left.episode}${tribe ? `, last tribe: ${nameOf(tribe)}` : ''}`));
   }
@@ -162,8 +207,6 @@
   function reopenButton() {
     const number = progress().episodes.length;
     return button(`Open episode ${number} again`, () => {
-      // The picks come back too, so a mistake can be corrected.
-      ({ out: leaving, dnf } = structuredClone(progress().episodes.at(-1)));
       Progress.reopenEpisode(Rankings.current());
       rebuild();
       say(episodeStatus, `Episode ${number} is open again. Its notes and alliances are back.`);
@@ -172,7 +215,7 @@
 
   // A picked player, with a way to say that they did not finish and what happened.
   function leavingItem(id, place) {
-    const { name } = players.get(id);
+    const { name } = players.get(id), { dnf } = progress().open;
     const result = el('span', { className: 'out-result' });
     const box = el('input', { type: 'checkbox', checked: Object.hasOwn(dnf, id), autocomplete: 'off' });
     box.setAttribute('aria-label', `${name} did not finish`);
@@ -184,10 +227,11 @@
     };
     box.addEventListener('change', () => {
       if (box.checked) dnf[id] = comment.value; else delete dnf[id];
+      save();
       refresh();
       if (box.checked) comment.focus();
     });
-    comment.addEventListener('input', () => { dnf[id] = comment.value; });
+    comment.addEventListener('input', () => { dnf[id] = comment.value; save(); });
     refresh();
     const li = el('li', {}, el('div', { className: 'out-top' }, result, el('label', {}, box, 'DNF')), comment);
     li.dataset.player = id;
@@ -200,22 +244,23 @@
     if (left.length === 1) return el('div', { className: 'box' }, el('h3', { textContent: `${players.get(left[0]).name} is the winner` }), ...again);
     if (viewOnly) return el('div', { className: 'box' }, el('h3', { textContent: `Episode ${number}` }), el('p', { className: 'hint', textContent: `${left.length} castaways left` }));
 
-    leaving = leaving.filter(id => left.includes(id));
     const chosen = el('ol', { className: 'out-order', id: 'out-order' });
     const picker = el('div', { className: 'picker', id: 'out-picker' });
     const show = () => {
-      chosen.replaceChildren(...leaving.map((id, i) => leavingItem(id, left.length - i)));
+      chosen.replaceChildren(...p.open.picked.map((id, i) => leavingItem(id, left.length - i)));
       for (const pick of picker.children) {
-        const picked = leaving.includes(pick.dataset.out);
+        const picked = p.open.picked.includes(pick.dataset.out);
         pick.setAttribute('aria-pressed', String(picked));
         // Somebody has to win, so the last player cannot be picked.
-        pick.disabled = !picked && leaving.length === left.length - 1;
+        pick.disabled = !picked && p.open.picked.length === left.length - 1;
       }
     };
     picker.append(...left.map(id => {
       const pick = pickerButton(id, false, () => {
-        if (leaving.includes(id)) delete dnf[id];
-        leaving = leaving.includes(id) ? leaving.filter(other => other !== id) : [...leaving, id];
+        const { open } = p;
+        if (open.picked.includes(id)) delete open.dnf[id];
+        open.picked = open.picked.includes(id) ? open.picked.filter(other => other !== id) : [...open.picked, id];
+        save();
         show();
       });
       pick.dataset.out = id;
@@ -223,9 +268,7 @@
     }));
     show();
     const end = button(`End episode ${number}`, () => {
-      Progress.endEpisode(Rankings.current(), leaving, dnf);
-      leaving = [];
-      dnf = {};
+      Progress.endEpisode(Rankings.current(), p.open.picked);
       rebuild();
       say(episodeStatus, `Episode ${number} has ended. Its notes are locked.`);
       document.querySelector('#reopen-episode').focus();
@@ -233,6 +276,7 @@
     return el('div', { className: 'box' },
       el('h3', { textContent: `Episode ${number}: who is out?` }),
       el('p', { className: 'hint', textContent: 'Pick players in the order they left. Pick nobody if everyone stayed. Ending the episode locks its notes and starts new ones. Mark a player who left without a vote, such as with an injury, as DNF.' }),
+      ...p.open.out.map(id => el('p', { className: 'gone', textContent: outLine(id) })),
       picker, chosen, el('div', { className: 'box-buttons' }, end), ...again);
   }
 
@@ -374,15 +418,18 @@
       holders, ...viewOnly ? [] : [add, picker]);
   }
 
+  // One player who is out, in words.
+  function outLine(id) {
+    const { place, dnf: why } = Progress.exit(progress(), id, total);
+    return `${players.get(id).name}: ${place ? `${Progress.ordinal(place)} place` : `did not finish. ${why}`.trim()}`;
+  }
+
   function pastBox() {
     const { episodes } = progress(), gone = new Set();
     const items = episodes.map((episode, index) => {
       const lines = [];
       const add = (title, texts) => { if (texts.length) lines.push(el('h4', { textContent: title }), ...texts.map(textContent => el('p', { textContent }))); };
-      add('Out', episode.out.length ? episode.out.map(id => {
-        const { place, dnf: why } = Progress.exit(progress(), id, total);
-        return `${players.get(id).name}: ${place ? `${Progress.ordinal(place)} place` : `did not finish. ${why}`.trim()}`;
-      }) : ['Nobody']);
+      add('Out', episode.out.length ? episode.out.map(outLine) : ['Nobody']);
       add('Alliances', episode.alliances.map(a => {
         const names = a.members.filter(id => !gone.has(id)).map(id => players.get(id).short);
         return `${a.name.trim() || 'Unnamed alliance'}: ${names.join(', ') || 'no members'}`;

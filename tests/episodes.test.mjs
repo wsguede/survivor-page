@@ -314,18 +314,30 @@ test('an injured player did not finish: no place, and a comment on the card', op
 
 test('opening an episode again keeps the picks and comments, so they can be corrected', opts, async () => {
   await openEpisodes();
+  await click('#out-picker [data-out="ana-sani"]');
   await pickDnf('devin-way', 'Wrong text');
   await click('#end-episode');
   await click('#reopen-episode');
-  assert.equal(await js(`document.querySelector('#out-order textarea').value`), 'Wrong text');
-  await fill('#out-order textarea', 'Right text');
+  assert.equal(await js(`document.querySelector('#out-order [data-player="devin-way"] textarea').value`), 'Wrong text');
+  await fill('#out-order [data-player="devin-way"] textarea', 'Right text');
   await click('#end-episode');
+  assert.equal(await text(`${card('ana-sani')} .out-flag`), 'Out · 21st');
   assert.equal(await text(`${card('devin-way')} .dnf-line`), 'Right text');
   await click('#reopen-episode');
-  await click('#out-order [type="checkbox"]');
+  await click('#out-order [data-player="devin-way"] [type="checkbox"]');
   await click('#end-episode');
-  assert.equal(await text(`${card('devin-way')} .out-flag`), 'Out · 21st');
+  assert.equal(await text(`${card('devin-way')} .out-flag`), 'Out · 20th');
   assert.equal(await text(`${card('devin-way')} .dnf-line`), null);
+});
+
+test('a DNF at the start of an episode can be corrected on the card when it is opened again', opts, async () => {
+  await cardDnf('devin-way', 'Hurt a knee');
+  await endEpisode('ana-sani');
+  await click('#reopen-episode');
+  assert.equal(await text(`${card('devin-way')} .dnf-line`), 'Hurt a knee');
+  assert.match(await text('#out-order'), /Ana Sani: 20th/);
+  await click(`${card('devin-way')} .dnf-undo`);
+  assert.match(await text('#out-order'), /Ana Sani: 21st/);
 });
 
 test('a shared link and its import keep DNF', opts, async () => {
@@ -341,6 +353,72 @@ test('a shared link and its import keep DNF', opts, async () => {
   await l; await ready();
   assert.equal(await text(`${card('devin-way')} .out-flag`), 'DNF');
   assert.equal(await text(`${card('devin-way')} .dnf-line`), 'Hurt a knee');
+});
+
+// Marks a player as DNF from the button on their card.
+async function cardDnf(id, why) {
+  await click(`${card(id)} .dnf-button`);
+  await fill(`${card(id)} .dnf-form textarea`, why);
+  await click(`${card(id)} .dnf-form .main-button`);
+}
+
+test('a player can be marked DNF on their card at any time', opts, async () => {
+  await seed(list);
+  await click(`${card('devin-way')} .dnf-button`);
+  assert.ok(await js(`document.activeElement.matches('${card('devin-way')} .dnf-form textarea')`));
+  await click(`${card('devin-way')} .dnf-cancel`);
+  assert.equal(await visible(`${card('devin-way')} .dnf-form`), false);
+  assert.equal(await js(`document.querySelectorAll('.card.out').length`), 0, 'one click alone marks nobody');
+  await cardDnf('devin-way', 'Hurt a <b>knee</b>');
+  const check = async () => {
+    assert.equal(await text(`${card('devin-way')} .out-flag`), 'DNF');
+    assert.equal(await text(`${card('devin-way')} .dnf-line`), 'Hurt a <b>knee</b>');
+    assert.equal(await section('devin-way'), 'Out of the game');
+    assert.match(await text('#summary'), /20 of 21 castaways left · Episode 1/, 'the episode goes on');
+  };
+  await check();
+  await reload();
+  await check();
+  assert.equal(await js(`document.querySelector('${card('devin-way')} .card-note').readOnly`), true);
+  assert.equal(await visible(`${card('devin-way')} .dnf-button`), false);
+  assert.ok(await visible(`${card('ana-sani')} .card-note`));
+  await openEpisodes();
+  assert.match(await text('#episode-boxes'), /Devin Way: did not finish. Hurt a <b>knee/);
+  assert.equal(await js(`document.querySelectorAll('#out-picker [data-out="devin-way"]').length`), 0);
+  await click('#out-picker [data-out="brady-booker"]');
+  assert.match(await text('#out-order'), /20th place/);
+  await click('#end-episode');
+  assert.equal(await text(`${card('devin-way')} .out-flag`), 'DNF');
+  assert.equal(await text(`${card('brady-booker')} .out-flag`), 'Out · 20th');
+  assert.equal(await visible(`${card('devin-way')} .dnf-undo`), false, 'an ended episode is locked');
+});
+
+test('a DNF comment can be changed, and DNF undone, until the episode ends', opts, async () => {
+  await seed(list);
+  await cardDnf('devin-way', 'Wrong');
+  assert.ok(await js(`(r => r.top >= 0 && r.bottom <= innerHeight)(document.querySelector('${card('devin-way')} .dnf-undo').getBoundingClientRect())`), 'the moved card is on screen');
+  await click(`${card('devin-way')} .dnf-edit`);
+  assert.equal(await js(`document.querySelector('${card('devin-way')} .dnf-form textarea').value`), 'Wrong');
+  await fill(`${card('devin-way')} .dnf-form textarea`, 'Right');
+  await click(`${card('devin-way')} .dnf-form .main-button`);
+  assert.equal(await text(`${card('devin-way')} .dnf-line`), 'Right');
+  await click(`${card('devin-way')} .dnf-undo`);
+  assert.equal(await section('devin-way'), 'Toka');
+  assert.equal(await js(`document.querySelector('${card('devin-way')} .card-note').value`), 'Devin <b>one</b>');
+  assert.equal(await js(`document.querySelector('${card('devin-way')} .card-note').readOnly`), false);
+});
+
+test('picks and their comments survive refresh, but are not shared', opts, async () => {
+  await openEpisodes();
+  await pickDnf('devin-way', 'Not final');
+  await reload();
+  assert.equal(await js(`document.querySelector('#out-order textarea').value`), 'Not final');
+  await cardDnf('ana-sani', 'Final');
+  const link = await shareLink();
+  await openShared(link);
+  assert.ok(!(await js(`ShareCode.decode(location.hash.slice(7)).then(JSON.stringify)`)).includes('Not final'));
+  assert.equal(await text(`${card('ana-sani')} .dnf-line`), 'Final');
+  assert.equal(await js(`document.querySelectorAll('.dnf-button, .dnf-edit, .dnf-undo').length`), 0);
 });
 
 test('the last player left is the winner', opts, async () => {
@@ -440,6 +518,7 @@ test('the episodes view fits desktop and phone', { timeout: 30000 }, async () =>
         await js('new Promise(r => setTimeout(r, 300))');
         writeFileSync(join(process.env.SHOTS, `episodes-${name}${merge ? '-merged' : ''}-${part}.png`), Buffer.from((await send('Page.captureScreenshot', { captureBeyondViewport: part.endsWith('panel'), ...part.endsWith('panel') && { clip: await js(`(p => { p.style.maxHeight = 'none'; const b = p.getBoundingClientRect(); return { x: b.x + scrollX, y: b.y + scrollY, width: b.width, height: Math.min(b.height, 3500), scale: 1 } })(document.querySelector('#rankings'))`) } })).data, 'base64'));
       };
+      await click('.card .dnf-button');
       await shot('top');
       await js(`document.querySelector('#out').scrollIntoView({ behavior: 'instant' })`);
       await shot('out');

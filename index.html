@@ -134,6 +134,14 @@ nav .jump{background:#fbf5e6;color:#12383a}
 #rankings .views button{padding:10px 4px;font-size:.95rem}
 .out-flag{position:absolute;top:10px;right:10px;padding:7px 10px;border-radius:6px;background:var(--line);color:#fff;font-size:.95rem;font-weight:800;line-height:1.2;box-shadow:0 1px 4px #0006}
 .out-flag.winner{background:#ffe9b8;color:var(--ink)}
+.dnf-button{position:absolute;top:10px;right:10px;min-height:34px;padding:6px 10px;border:0;border-radius:6px;background:#0d2b2dd9;color:#fbf5e6;font:inherit;font-size:.88rem;font-weight:800;line-height:1;cursor:pointer;box-shadow:0 1px 4px #0006}
+.dnf-button:hover{background:var(--line)}
+.dnf-button:focus-visible{outline:3px solid #fff;outline-offset:1px;box-shadow:0 0 0 6px #12383a}
+.dnf-form{margin:8px 0 12px}
+.dnf-form textarea{display:block;width:100%;resize:vertical;border:1px solid #1d2a2a55;border-radius:5px;background:#fff;color:var(--ink);font:inherit;font-size:.95rem;padding:8px 10px}
+.dnf-buttons{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.info :is(textarea,button):focus-visible{outline:2px solid #12383a;outline-offset:1px}
+.gone{margin-top:10px;font-weight:600;overflow-wrap:anywhere;white-space:pre-wrap}
 .card.out img{filter:grayscale(1);opacity:.75}
 .out-line,.win-line{margin-top:6px;font-weight:700;font-size:.92rem}
 .out-line,.rank-out{color:var(--line)}
@@ -193,7 +201,7 @@ button.idol:focus-visible{outline:3px solid #fff;outline-offset:1px;box-shadow:0
 .card-note:focus-visible{outline:2px solid #12383a;outline-offset:1px}
 footer{text-align:center;padding:0 24px 40px;color:var(--soft);font-size:.88rem}
 @media(max-width:960px){#shared-banner{position:static}.view-only section,.view-only #rankings{scroll-margin-top:0}.layout{grid-template-columns:minmax(0,1fr)}#rankings,.view-only #rankings{position:static;max-height:none;overflow:visible;padding:0 24px 48px}}
-@media(max-width:520px){.grid{grid-template-columns:1fr 1fr;gap:12px}main,#rankings{padding-inline:14px}.info{padding:10px 12px 14px}.idols>div{right:5px;left:5px;gap:4px}.idol{width:34px;height:34px}.out-flag{right:6px;padding:6px 7px;font-size:.84rem}.badge{left:6px}}
+@media(max-width:520px){.grid{grid-template-columns:1fr 1fr;gap:12px}main,#rankings{padding-inline:14px}.info{padding:10px 12px 14px}.idols>div{right:5px;left:5px;gap:4px}.idol{width:34px;height:34px}.dnf-button{right:6px}.out-flag{right:6px;padding:6px 7px;font-size:.84rem}.badge{left:6px}}
 </style>
 </head>
 <body>
