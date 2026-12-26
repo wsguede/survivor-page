@@ -16,6 +16,8 @@ test('the workflow creates and deletes the same preview', () => {
   const workflow = read('.github/workflows/deploy.yml');
   const names = [...workflow.matchAll(/wrangler@\S+ preview (?:delete )?--name (\S+)/g)].map(m => m[1]);
   assert.deepEqual(names, ['dev', 'dev']);
+  // Cloudflare picks the address, so the pull request shows the one it reports.
+  assert.match(workflow, /url: \$\{\{ steps\.preview\.outputs\.url \}\}/);
   const addresses = new Set(workflow.match(/https:\/\/[a-z-]+\.wsguede\.workers\.dev/g));
   assert.deepEqual([...addresses], ['https://dev-survivor-page.wsguede.workers.dev']);
 });
