@@ -3,11 +3,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { alliances, chips, click, exportPng, js, loaded, openAlliances, openShared, opts, order, ready, reload, saved, seed, send, shareLink, size, type, useBrowser } from './browser.mjs';
+import { alliances, chips, click, exportPng, js, loaded, mouse, openAlliances, openShared, opts, order, point, ready, reload, saved, seed, send, shareLink, size, type, useBrowser } from './browser.mjs';
 
 useBrowser();
 
 const openEpisodes = () => click('.views [data-view="episode-view"]');
+const openTribes = () => click('.views [data-view="tribe-view"]');
 const text = selector => js(`document.querySelector(${JSON.stringify(selector)})?.innerText ?? null`);
 const visible = selector => js(`document.querySelector(${JSON.stringify(selector)})?.checkVisibility() ?? false`);
 const card = id => `.card[data-player="${id}"]`;
@@ -110,7 +111,7 @@ test('the last episode can be opened again', opts, async () => {
 });
 
 test('challenge wins are counted for each tribe', opts, async () => {
-  await openEpisodes();
+  await openTribes();
   await click(`${tribe('toka')} .less`);
   for (let i = 0; i < 3; i++) await click(`${tribe('toka')} .more`);
   await click(`${tribe('toka')} .less`);
@@ -120,7 +121,7 @@ test('challenge wins are counted for each tribe', opts, async () => {
 });
 
 test('individual wins open only after the merge', opts, async () => {
-  await openEpisodes();
+  await openTribes();
   assert.equal(await visible('#player-wins'), false);
   await click('#merge-tribes');
   assert.equal(await js(`document.querySelectorAll('main section').length`), 1);
@@ -130,10 +131,61 @@ test('individual wins open only after the merge', opts, async () => {
   await reload();
   assert.equal(await text(`${card('ana-sani')} .win-line`), '1 individual win');
   assert.equal(await section('ana-sani'), 'Final <i>tribe</i>');
-  await openEpisodes();
+  await openTribes();
   await click('#undo-merge');
   assert.equal(await text(`${card('ana-sani')} .win-line`), null);
   assert.ok(await visible(tribe('toka')), 'the tribes come back');
+});
+
+test('tribes have their own view, apart from ending an episode', opts, async () => {
+  await openTribes();
+  assert.ok(await visible(tribe('toka')));
+  assert.ok(await visible('#add-tribe') && await visible('#merge-tribes'));
+  assert.equal(await visible('#end-episode'), false);
+  await openEpisodes();
+  await click('#out-picker [data-out="ana-sani"]');
+  assert.equal(await visible('.tribe-edit'), false);
+  // A swap at the start of an episode ends nothing, and keeps the players picked as out.
+  await openTribes();
+  await click('#add-tribe');
+  await click(`${tribe('new-1')} .edit-tribe`);
+  await click(`${tribe('new-1')} [data-pick="devin-way"]`);
+  assert.equal(await section('devin-way'), 'New tribe 1');
+  assert.equal(await js(`document.querySelectorAll('.card.out').length`), 0);
+  await click(`${tribe('new-1')} .delete-tribe`);
+  assert.ok(await visible('#undo-tribe'), 'the message shows in the same view');
+  await openEpisodes();
+  assert.match(await text('#out-order'), /Ana Sani/);
+});
+
+test('the ranking order is locked once the first episode ends', opts, async () => {
+  await seed(list);
+  const before = await order(), first = before[0];
+  const tryToMove = async () => {
+    await click('.views [data-view="ranking-view"]');
+    await js(`document.querySelector('[data-id="${first}"] .handle').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))`);
+    const moved = (await order())[0] !== first;
+    await js(`scrollTo({ top: 300, behavior: 'instant' })`);
+    const [top] = await order(), a = await point(top);
+    await mouse('mousePressed', a.x, a.y);
+    for (const by of [20, 60, 110]) await mouse('mouseMoved', a.x, a.y + by);
+    await mouse('mouseReleased', a.x, a.y + 110);
+    return [moved, (await order())[0] !== top];
+  };
+  assert.deepEqual(await tryToMove(), [true, true], 'free before the first episode ends');
+  await seed(list);
+  assert.equal(await visible('#order-lock'), false);
+  await endEpisode('ana-sani');
+  assert.deepEqual(await order(), before, 'ending an episode moves nobody');
+  assert.deepEqual(await tryToMove(), [false, false]);
+  await reload();
+  assert.deepEqual(await order(), before);
+  assert.ok(await visible('#order-lock'));
+  assert.equal(await visible('.handle'), false);
+  await openEpisodes();
+  await click('#reopen-episode');
+  await click('.views [data-view="ranking-view"]');
+  assert.ok(await visible('.handle'), 'free again after episode 1 is opened again');
 });
 
 test('idols can be given to players, before and after the merge', opts, async () => {
@@ -148,8 +200,9 @@ test('idols can be given to players, before and after the merge', opts, async ()
   assert.equal(await text(`${card('ana-sani')} .idol-line`), 'Has 2 idols');
   assert.match(await text('[data-id="ana-sani"] .rank-idol'), /2 idols/);
   assert.equal(await text(`${card('devin-way')} .idol-line`), 'Has 1 idol');
-  await openEpisodes();
+  await openTribes();
   await click('#merge-tribes');
+  await openEpisodes();
   await click('#idol-holders [data-player="ana-sani"] .less');
   await click('#idol-holders [data-player="ana-sani"] .less');
   assert.deepEqual(await holders(), ['devin-way']);
@@ -173,7 +226,7 @@ test('a shared link shows idols, view only', opts, async () => {
 });
 
 test('tribes and their players can be changed, added and removed', opts, async () => {
-  await openEpisodes();
+  await openTribes();
   await click('#add-tribe');
   assert.ok(await js(`document.activeElement.matches('${tribe('new-1')} .tribe-name')`), 'the new name is ready to type');
   await fill(`${tribe('new-1')} .tribe-name`, 'Fresh');
@@ -190,7 +243,7 @@ test('tribes and their players can be changed, added and removed', opts, async (
   await reload();
   assert.equal(await section('devin-way'), 'Fresh');
   assert.ok((await js(`[...document.querySelectorAll('nav .to-tribe')].map(a => a.textContent)`)).includes('Fresh'));
-  await openEpisodes();
+  await openTribes();
   await click(`${tribe('new-1')} .delete-tribe`);
   assert.equal(await section('devin-way'), 'No tribe');
   await click('#undo-tribe');
@@ -286,15 +339,21 @@ test('the episodes view fits desktop and phone', { timeout: 30000 }, async () =>
       await js(`document.querySelectorAll('#past-episodes details').forEach(d => { d.open = true; }); document.querySelector('.edit-tribe')?.click(); document.querySelector('#out-picker button').click(); document.querySelector('#add-idol').click()`);
       assert.deepEqual(await js(`document.documentElement.scrollWidth <= innerWidth ? [] : [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > ${width} + 1).map(e => e.tagName + '.' + e.className + '#' + e.id).slice(0, 8)`), [], `page at ${width}`);
       assert.ok(await js(`(p => p.scrollWidth <= p.clientWidth)(document.querySelector('#rankings'))`), `panel at ${width}`);
+      await openTribes();
+      assert.ok(await js(`(p => p.scrollWidth <= p.clientWidth && document.documentElement.scrollWidth <= innerWidth)(document.querySelector('#rankings'))`), `tribes at ${width}`);
+      assert.ok(await js(`[...document.querySelectorAll('.views button')].every(b => b.scrollWidth <= b.clientWidth)`), `view names at ${width}`);
+      await openEpisodes();
       if (!process.env.SHOTS) continue;
       const shot = async part => {
         await js('new Promise(r => setTimeout(r, 300))');
-        writeFileSync(join(process.env.SHOTS, `episodes-${name}${merge ? '-merged' : ''}-${part}.png`), Buffer.from((await send('Page.captureScreenshot', { captureBeyondViewport: part === 'panel', ...part === 'panel' && { clip: await js(`(p => { p.style.maxHeight = 'none'; const b = p.getBoundingClientRect(); return { x: b.x + scrollX, y: b.y + scrollY, width: b.width, height: Math.min(b.height, 3500), scale: 1 } })(document.querySelector('#rankings'))`) } })).data, 'base64'));
+        writeFileSync(join(process.env.SHOTS, `episodes-${name}${merge ? '-merged' : ''}-${part}.png`), Buffer.from((await send('Page.captureScreenshot', { captureBeyondViewport: part.endsWith('panel'), ...part.endsWith('panel') && { clip: await js(`(p => { p.style.maxHeight = 'none'; const b = p.getBoundingClientRect(); return { x: b.x + scrollX, y: b.y + scrollY, width: b.width, height: Math.min(b.height, 3500), scale: 1 } })(document.querySelector('#rankings'))`) } })).data, 'base64'));
       };
       await shot('top');
       await js(`document.querySelector('#out').scrollIntoView({ behavior: 'instant' })`);
       await shot('out');
       await shot('panel');
+      await openTribes();
+      await shot('tribes-panel');
     }
   }
 });

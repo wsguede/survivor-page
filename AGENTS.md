@@ -16,7 +16,7 @@ There is no framework, package manager, server code or database. The browser loa
 3. `season.js` picks the season, loads `seasons/<number>/cast.js`, and builds the page.
 4. `progress.js` holds the rules for episodes, places, tribes, wins and idols. It works on data only.
 5. `rankings.js` runs the ranking list, notes and alliances.
-6. `episodes.js` shows the Episodes view, and marks the cast cards and tribes.
+6. `episodes.js` shows the Tribes and Episodes views, and marks the cast cards and tribes.
 7. `export.js`, `qrcode.js` and `share.js` add PNG export, QR codes and sharing.
 
 | Path | Purpose |
@@ -33,6 +33,7 @@ There is no framework, package manager, server code or database. The browser loa
 ## Rules that must stay true
 
 - **Never lose a visitor's list.** It is saved only in their browser, under the key `survivor<number>`. Do not rename keys or player ids. New code must still read old saved data.
+- **The ranking order is final after episode 1.** It is a prediction. Moving players works only while no episode has ended.
 - **Ended episodes are locked.** Each one keeps its own copy of the notes and alliances. Later changes must not reach it. Only opening the last episode again may undo it.
 - **Shared links are view only.** Opening one must never change the visitor's own list. Import asks before it replaces anything. Old links must keep working.
 - **No spoilers.** Do not store or show results, placements, winners or later tribes in the season data. Visitors record these themselves, and they stay in their own saved list. List players from A to Z, because source tables use the order players left.

@@ -60,6 +60,8 @@
   }
 
   const readNotes = saved => Object.fromEntries(Object.entries(saved ?? {}).filter(([id, text]) => players.has(id) && typeof text === 'string'));
+  // Rankings are predictions, so their order is final once the first episode has ended.
+  const orderLocked = () => viewOnly || state.progress.episodes.length > 0;
   const isOut = id => Progress.isOut(state.progress, id);
 
   function load() {
@@ -204,6 +206,9 @@
   }
 
   function render() {
+    if (orderLocked()) drag = null;
+    document.body.classList.toggle('order-locked', orderLocked());
+    document.querySelector('#order-lock').hidden = viewOnly || !orderLocked();
     list.replaceChildren(...state.order.map(row));
     players.forEach(({ cardNote, cardPast }, id) => {
       cardNote.placeholder = state.progress.episodes.length ? `Add a note for episode ${state.progress.episodes.length + 1}` : 'Add a note';
@@ -379,7 +384,7 @@
   list.addEventListener('pointerdown', event => {
     const handle = event.target.closest('.handle');
     const bar = event.target.closest('.rank-row');
-    if (viewOnly || drag || !bar || event.button !== 0 || event.target.closest('.note-toggle')) return;
+    if (orderLocked() || drag || !bar || event.button !== 0 || event.target.closest('.note-toggle')) return;
     // A finger on the row scrolls the page; only the handle starts a drag.
     if (event.pointerType === 'touch' && !handle) return;
     drag = { li: bar.parentElement, id: event.pointerId, y: event.clientY, start: event.clientY, moved: false };
@@ -407,7 +412,7 @@
   list.addEventListener('pointercancel', drop);
 
   list.addEventListener('keydown', event => {
-    if (viewOnly || !event.target.matches('.handle') || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    if (orderLocked() || !event.target.matches('.handle') || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
     event.preventDefault();
     const li = event.target.closest('li');
     if (event.key === 'ArrowUp') li.previousElementSibling?.before(li);

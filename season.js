@@ -107,7 +107,7 @@ function groupSeasons(seasons, today) {
       return;
     }
     document.querySelector('#credit').textContent = season.credit;
-    for (const [view, text] of [['ranking-view', 'My rankings'], ['alliance-view', 'Alliances'], ['episode-view', 'Episodes']]) {
+    for (const [view, text] of [['ranking-view', 'My rankings'], ['alliance-view', 'Alliances'], ['tribe-view', 'Tribes'], ['episode-view', 'Episodes']]) {
       const link = el('a', { className: 'jump', href: '#rankings', textContent: text });
       link.dataset.view = view;
       nav.append(link);

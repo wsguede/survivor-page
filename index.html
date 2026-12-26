@@ -124,12 +124,14 @@ nav .jump{background:#fbf5e6;color:#12383a}
 #import-ask .plain{padding:9px 14px;font-size:1rem}
 #own-list{color:inherit;font-weight:700}
 .view-only .handle,.view-only #share,.view-only #new-alliance,.view-only .delete-alliance,.view-only .edit-members{display:none}
-.view-only .rank-row{cursor:default}
+.order-locked .handle{display:none}
+.view-only .rank-row,.order-locked .rank-row{cursor:default}
 .view-only .members{margin-bottom:0}
 .view-only section{scroll-margin-top:90px}
 .view-only #rankings{top:90px;max-height:calc(100vh - 90px);scroll-margin-top:90px}
 .general{display:block;margin:22px 0 6px;font-weight:800}
-#rankings .views{grid-template-columns:repeat(3,auto)}
+#rankings .views{grid-template-columns:repeat(4,auto)}
+#rankings .views button{padding:10px 4px;font-size:.95rem}
 .out-flag{position:absolute;top:10px;right:10px;padding:7px 10px;border-radius:6px;background:var(--line);color:#fff;font-size:.95rem;font-weight:800;line-height:1.2;box-shadow:0 1px 4px #0006}
 .out-flag.winner{background:#ffe9b8;color:var(--ink)}
 .card.out img{filter:grayscale(1);opacity:.75}
@@ -147,8 +149,8 @@ nav .jump{background:#fbf5e6;color:#12383a}
 .box{background:var(--card);border-radius:6px;padding:14px;margin-top:14px;box-shadow:0 1px 3px #1d2a2a2b}
 .box h3{font-size:1.15rem;font-weight:800}
 .box .hint{margin:4px 0 0}
-#episode-view .picker{margin:12px 0}
-#episode-view .picker [aria-pressed=true]{background:var(--pick,var(--line));border-color:var(--pick,var(--line));color:var(--pick-text,#fff)}
+#episode-view .picker,#tribe-view .picker{margin:12px 0}
+#episode-view .picker [aria-pressed=true],#tribe-view .picker [aria-pressed=true]{background:var(--pick,var(--line));border-color:var(--pick,var(--line));color:var(--pick-text,#fff)}
 #episode-view .out-order,.counters{list-style:none;padding:0;margin:10px 0;display:grid;gap:8px}
 .out-order li{font-weight:600}
 .main-button{border:0;border-radius:6px;background:#12383a;color:#fbf5e6;font:inherit;font-weight:700;padding:9px 16px;cursor:pointer}
@@ -166,7 +168,7 @@ nav .jump{background:#fbf5e6;color:#12383a}
 .box-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 #past-episodes details{padding:8px 0;border-top:1px solid #1d2a2a22}
 #past-episodes h4{margin-top:10px;font-size:.95rem}
-#episode-status:not(:empty){margin-top:12px;font-weight:600}
+#episode-status:not(:empty),#tribe-status:not(:empty){margin-top:12px;font-weight:600}
 [hidden]{display:none!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .card-note{display:block;width:100%;margin-top:12px;padding:8px 10px;border:1px solid #1d2a2a40;border-radius:5px;background:#fff;color:var(--ink);font:inherit;font-size:.95rem;resize:none;overflow:hidden}
@@ -204,6 +206,7 @@ footer{text-align:center;padding:0 24px 40px;color:var(--soft);font-size:.88rem}
   <div class="views">
     <button type="button" data-view="ranking-view" aria-pressed="true">My rankings</button>
     <button type="button" data-view="alliance-view" aria-pressed="false">Alliances</button>
+    <button type="button" data-view="tribe-view" aria-pressed="false">Tribes</button>
     <button type="button" data-view="episode-view" aria-pressed="false">Episodes</button>
   </div>
   <div class="status-row">
@@ -212,6 +215,7 @@ footer{text-align:center;padding:0 24px 40px;color:var(--soft);font-size:.88rem}
   </div>
   <div class="view" id="ranking-view">
   <h2 class="sr">My rankings</h2>
+  <p class="hint" id="order-lock" hidden>The order is locked, because episode 1 has ended. You can still write notes.</p>
   <ol id="ranking"></ol>
   <p id="rank-live" class="sr" aria-live="polite"></p>
   <label class="general" for="general-notes">General notes</label>
@@ -222,6 +226,11 @@ footer{text-align:center;padding:0 24px 40px;color:var(--soft);font-size:.88rem}
     <button type="button" id="new-alliance">New alliance</button>
     <p id="undo" role="status"></p>
     <ul id="alliances"></ul>
+  </div>
+  <div class="view" id="tribe-view" hidden>
+    <h2 class="sr">Tribes</h2>
+    <p id="tribe-status" role="status"></p>
+    <div id="tribe-boxes"></div>
   </div>
   <div class="view" id="episode-view" hidden>
     <h2 class="sr">Episodes</h2>

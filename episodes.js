@@ -1,9 +1,11 @@
-// The Episodes view: who is out, tribes, challenge wins and idols. Also shows these on the cast cards.
+// The Tribes view (tribes and challenge wins) and the Episodes view (who is out, and idols). Also shows these on the cast cards.
 (() => {
   const { Rankings, Progress, Cast, SEASON, SHARED } = window;
   const { viewOnly, players, el, photo, member, save } = Rankings;
   const boxes = document.querySelector('#episode-boxes');
-  const status = document.querySelector('#episode-status');
+  const tribeView = document.querySelector('#tribe-boxes');
+  const statuses = document.querySelectorAll('#episode-status, #tribe-status');
+  const [tribeStatus, episodeStatus] = statuses;
   const total = players.size;
   // Players picked as out, in order. Saved only when the episode ends.
   let leaving = [];
@@ -21,8 +23,8 @@
     return node;
   }
 
-  function say(text, ...more) {
-    status.replaceChildren(text, ...more);
+  function say(status, ...message) {
+    status.replaceChildren(...message);
   }
 
   // ---- The cast cards and the ranking list ----
@@ -91,7 +93,7 @@
     Rankings.render();
   }
 
-  // ---- The Episodes view ----
+  // ---- The Tribes and Episodes views ----
 
   function pickerButton(id, pressed, action) {
     const pick = el('button', { type: 'button', title: players.get(id).name }, photo(id), players.get(id).short);
@@ -106,7 +108,7 @@
       Progress.reopenEpisode(Rankings.current());
       leaving = [];
       rebuild();
-      say(`Episode ${number} is open again. Its notes and alliances are back.`);
+      say(episodeStatus, `Episode ${number} is open again. Its notes and alliances are back.`);
     }, { id: 'reopen-episode' });
   }
 
@@ -142,7 +144,7 @@
       leaving = [];
       Progress.endEpisode(Rankings.current(), out);
       rebuild();
-      say(`Episode ${number} has ended. Its notes are locked.`);
+      say(episodeStatus, `Episode ${number} has ended. Its notes are locked.`);
       document.querySelector('#reopen-episode').focus();
     }, { id: 'end-episode', className: 'main-button' });
     return el('div', { className: 'box' },
@@ -221,9 +223,9 @@
         deleted.members = deleted.members.filter(id => !now.some(t => t.members.includes(id)));
         now.splice(index, 0, deleted);
         rebuild();
-        say('');
+        say(tribeStatus);
       }, { id: 'undo-tribe' });
-      say(`Deleted ${nameOf(deleted)}. `, undo);
+      say(tribeStatus, `Deleted ${nameOf(deleted)}. `, undo);
       undo.focus();
     }, { className: 'plain delete-tribe' }));
     box.append(top, wins, members, ...viewOnly ? [] : [edit, picker]);
@@ -234,14 +236,14 @@
     const p = progress(), refreshers = [];
     if (!p.merge) {
       const buttons = el('div', { className: 'box-buttons' },
-        button('Add tribe', () => { Progress.addTribe(p, SEASON); rebuild(); [...boxes.querySelectorAll('.tribe-name')].at(-1).select(); }, { id: 'add-tribe' }),
-        button('Merge tribes', () => { p.merge = { ...Progress.MERGED }; rebuild(); say('The tribes have merged. You can now count individual wins.'); }, { id: 'merge-tribes' }));
+        button('Add tribe', () => { Progress.addTribe(p, SEASON); rebuild(); [...tribeView.querySelectorAll('.tribe-name')].at(-1).select(); }, { id: 'add-tribe' }),
+        button('Merge tribes', () => { p.merge = { ...Progress.MERGED }; rebuild(); say(tribeStatus, 'The tribes have merged. You can now count individual wins.'); }, { id: 'merge-tribes' }));
       return [...tribes().map(t => tribeBox(t, refreshers)), ...viewOnly ? [] : [buttons]];
     }
     const merged = el('div', { className: 'box tribe-edit merge-edit' });
     const earlier = tribes().map(t => `${nameOf(t)}: ${plural(Progress.count(p.tribeWins, t.id), 'win')}`).join(' · ');
     merged.append(tribeTop(p.merge, merged, () => p.merge), el('p', { className: 'hint', textContent: `Before the merge: ${earlier}` }));
-    if (!viewOnly) merged.append(el('div', { className: 'box-buttons' }, button('Undo merge', () => { p.merge = null; rebuild(); say('The tribes are back. Individual wins are kept for the next merge.'); }, { id: 'undo-merge' })));
+    if (!viewOnly) merged.append(el('div', { className: 'box-buttons' }, button('Undo merge', () => { p.merge = null; rebuild(); say(tribeStatus, 'The tribes are back. Individual wins are kept for the next merge.'); }, { id: 'undo-merge' })));
 
     const left = active(), gone = Progress.outOrder(p).reverse().filter(id => Progress.count(p.playerWins, id));
     const wins = el('ul', { id: 'player-wins', className: 'counters' }, ...[...left, ...gone].map(id => {
@@ -308,13 +310,14 @@
   }
 
   function show() {
-    say('');
-    boxes.replaceChildren(episodeBox(), ...tribeBoxes(), idolBox(), ...progress().episodes.length ? [pastBox()] : []);
+    statuses.forEach(status => say(status));
+    tribeView.replaceChildren(...tribeBoxes());
+    boxes.replaceChildren(episodeBox(), idolBox(), ...progress().episodes.length ? [pastBox()] : []);
     showCast();
   }
 
   // A link without episode results has nothing to show here.
-  if (viewOnly && !SHARED.progress) document.querySelectorAll('[data-view="episode-view"]').forEach(control => { control.hidden = true; });
+  if (viewOnly && !SHARED.progress) document.querySelectorAll('[data-view="episode-view"], [data-view="tribe-view"]').forEach(control => { control.hidden = true; });
   Rankings.onRender = show;
   show();
 })();
