@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Survivor cast</title>
+<style>
+:root{--line:#b8321f;--bg:#f4efe4;--ink:#1d2a2a;--soft:#5a6665;--card:#fffdf8}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+.top{background:#12383a;color:#fbf5e6;padding:24px 24px 32px}
+.top>div{max-width:1552px;margin:auto}
+.picker-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:22px}
+.picker-bar label{font-weight:700;margin-right:4px}
+.picker-bar select,.picker-bar a{height:42px;border:1px solid #fbf5e666;border-radius:6px;background:#0d2b2d;color:#fbf5e6;font:inherit;font-weight:600}
+.picker-bar select{padding:0 10px;max-width:min(100%,360px)}
+.picker-bar a{display:grid;place-items:center;padding:0 14px;text-decoration:none}
+.picker-bar a:hover,.picker-bar select:hover{background:#1d5154}
+.picker-bar :focus-visible{outline:3px solid #fff;outline-offset:2px}
+.empty{max-width:60ch;padding:56px 0;font-size:1.1rem}
+.empty h2{margin-bottom:10px}
+h1{text-wrap:balance;font-size:clamp(2.6rem,7vw,5rem);line-height:1;font-weight:800;letter-spacing:-.02em}
+.top p{margin-top:8px;font-size:1.1rem;color:#cfdcd6}
+nav{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+nav a{padding:10px 22px;border-radius:6px;font-weight:700;text-decoration:none}
+nav a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.layout{max-width:1600px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) 400px}
+main{padding:0 24px 56px}
+section{padding-top:48px;scroll-margin-top:0}
+nav .to-tribe,.tribe{background:var(--buff);color:var(--on)}
+.tribe{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 20px;padding:14px 22px;border-radius:8px;margin-bottom:22px}
+h2{font-size:2rem;line-height:1.1;font-weight:800}
+.tribe p{font-weight:600}
+.grid{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:22px}
+.card{position:relative;background:var(--card);border-radius:8px;overflow:hidden;box-shadow:0 1px 3px #1d2a2a2b}
+.card img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;object-position:50% 12%;border-bottom:6px solid var(--buff)}
+.badge{position:absolute;top:10px;left:10px;min-width:40px;height:40px;padding:0 8px;display:grid;place-items:center;border-radius:6px;background:var(--buff);color:var(--on);font-size:1.3rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;box-shadow:0 1px 4px #0006}
+.info{padding:14px 16px 18px}
+h3{font-size:1.15rem;line-height:1.25}
+.job{margin-top:4px;font-weight:600}
+.meta,.note{margin-top:4px;color:var(--soft);font-size:.92rem}
+.note{font-style:italic}
+nav .jump{background:#fbf5e6;color:#12383a}
+#rankings{position:sticky;top:0;align-self:start;max-height:100vh;overflow-y:auto;padding:48px 24px 32px 8px}
+.views{display:grid;grid-template-columns:1fr 1fr;border:2px solid #12383a;border-radius:8px;overflow:hidden}
+.views button{border:0;background:none;color:#12383a;font:inherit;font-weight:800;padding:10px;cursor:pointer}
+.views [aria-pressed=true]{background:#12383a;color:#fbf5e6}
+#rankings .views :focus-visible{outline-offset:-5px;outline-color:currentColor}
+.hint{margin:8px 0 12px;color:var(--soft);font-size:.92rem}
+#save-status.error{color:#a3271b;font-weight:700}
+#ranking{list-style:none;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+#ranking>li{background:var(--card);border-left:6px solid var(--buff);border-radius:6px;box-shadow:0 1px 3px #1d2a2a2b}
+#ranking>li:nth-child(6){position:relative;margin-bottom:26px}
+#ranking>li:nth-child(6)::after{content:"Top 6";position:absolute;left:-6px;right:0;top:calc(100% + 5px);height:22px;display:flex;align-items:center;color:var(--line);font-size:.86rem;font-weight:800;line-height:1;padding-right:10px;background:linear-gradient(var(--line),var(--line)) 56px 50%/calc(100% - 56px) 3px no-repeat;pointer-events:none}
+#ranking>.dragging{box-shadow:0 6px 18px #1d2a2a66;outline:2px solid #12383a}
+.rank-row{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 4px;cursor:grab;user-select:none;-webkit-user-select:none}
+.dragging .rank-row{cursor:grabbing}
+.rank-num{width:1.7em;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.handle{border:0;background:none;color:var(--soft);font-size:1.2rem;line-height:1;padding:8px 4px;cursor:inherit;touch-action:none}
+.rank-row img{width:38px;height:38px;border-radius:50%;object-fit:cover;object-position:50% 12%;flex:none}
+.rank-name{flex:1;min-width:0;line-height:1.25}
+.rank-name strong{display:block;font-size:.98rem}
+.note-preview{display:block;color:var(--soft);font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.note-toggle{border:1px solid #1d2a2a40;border-radius:5px;background:none;color:var(--ink);font:600 .82rem/1 inherit;font-family:inherit;padding:8px;cursor:pointer;white-space:nowrap}
+.note-toggle:hover{background:var(--bg)}
+#rankings textarea{display:block;width:100%;resize:vertical;border:1px solid #1d2a2a55;border-radius:5px;background:#fff;color:var(--ink);font:inherit;padding:8px 10px}
+#ranking textarea{width:calc(100% - 16px);margin:0 8px 8px}
+#rankings :focus-visible{outline:2px solid #12383a;outline-offset:1px}
+.export{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:14px}
+.export button,#new-alliance,#share,#copy-link,#import,#import-confirm{border:0;border-radius:6px;background:#12383a;color:#fbf5e6;font:inherit;font-weight:700;padding:9px 16px;cursor:pointer}
+.export button:hover,#new-alliance:hover,#share:hover,#copy-link:hover{background:#1d5154}
+.export button:disabled{opacity:.6;cursor:default}
+.export label{display:flex;align-items:center;gap:7px;cursor:pointer}
+.export input{width:17px;height:17px;accent-color:#12383a}
+#export-status{color:var(--soft);font-size:.92rem}
+.ally-chips{display:flex;flex-wrap:wrap;gap:5px}
+.ally-chips:not(:empty){margin-top:10px}
+.ally-chip{max-width:100%;padding:3px 9px;border-radius:5px;background:var(--ally);color:#fff;font-size:.84rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ally-dots{display:flex;flex-wrap:wrap;gap:4px}
+.ally-dots:not(:empty){margin:3px 0 2px}
+.ally-dot{position:relative;width:18px;height:7px;border-radius:3px;background:var(--ally)}
+#undo:not(:empty){margin-top:12px}
+#alliances{list-style:none;padding:0;margin-top:14px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.alliance{background:var(--card);border-top:6px solid var(--ally);border-radius:6px;padding:12px;box-shadow:0 1px 3px #1d2a2a2b}
+.alliance-top{display:flex;gap:8px}
+.alliance-name{flex:1;min-width:0;border:1px solid #1d2a2a40;border-radius:5px;background:#fff;color:var(--ink);font:inherit;font-weight:800;padding:6px 10px}
+.plain{border:1px solid #1d2a2a40;border-radius:5px;background:none;color:var(--ink);font:inherit;font-size:.86rem;font-weight:600;padding:6px 10px;cursor:pointer}
+.plain:hover{background:var(--bg)}
+.members{display:flex;flex-wrap:wrap;gap:6px 12px;margin:12px 0;color:var(--soft)}
+.member{display:flex;align-items:center;gap:6px;color:var(--ink);font-weight:600;font-size:.94rem}
+.member img,.picker img{width:32px;height:32px;border-radius:50%;object-fit:cover;object-position:50% 12%}
+.picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}
+.picker button{display:grid;justify-items:center;gap:3px;border:2px solid transparent;border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:.84rem;font-weight:600;padding:7px 2px;cursor:pointer}
+.picker img{width:44px;height:44px}
+.picker button:hover{border-color:#1d2a2a55}
+.picker [aria-pressed=true]{background:var(--ally);border-color:var(--ally);color:#fff}
+.status-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 12px}
+.status-row .hint{margin:0}
+#share-dialog{width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:auto;overflow-y:auto;border:0;border-radius:10px;padding:24px;background:var(--bg);color:var(--ink)}
+#share-dialog::backdrop{background:#0d2b2dcc}
+#share-dialog h2{font-size:1.6rem;margin-bottom:8px}
+#share-dialog fieldset{border:0;padding:0;margin:16px 0;display:flex;flex-wrap:wrap;gap:6px 18px}
+#share-dialog legend,#share-file label,label[for=share-link]{font-weight:800;margin-bottom:4px}
+#share-dialog fieldset label{display:flex;align-items:center;gap:7px}
+#share-dialog [type=checkbox]{width:17px;height:17px;accent-color:#12383a}
+#share-address,#share-link{width:100%;min-width:0;border:1px solid #1d2a2a55;border-radius:6px;background:#fff;color:var(--ink);font:inherit;padding:8px 10px}
+.link-row{display:flex;gap:8px}
+#copy-link{white-space:nowrap}
+#qr{display:block;width:min(100%,320px);height:auto;margin:14px auto 0;border-radius:6px;image-rendering:pixelated}
+#qr-message{text-align:center}
+#share-dialog :focus-visible,#shared-banner :focus-visible{outline:3px solid #12383a;outline-offset:2px}
+#shared-banner{position:sticky;top:0;z-index:2;background:#ffe9b8;color:var(--ink);border-bottom:3px solid #12383a}
+#shared-banner>div{max-width:1552px;margin:auto;padding:12px 24px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.shared-words{flex:1 1 300px}
+.shared-words strong{display:block}
+#import-ask{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1 1 320px}
+#import-ask p{flex:1 1 220px;font-weight:600}
+#import-ask .plain{padding:9px 14px;font-size:1rem}
+#own-list{color:inherit;font-weight:700}
+.view-only .handle,.view-only #share,.view-only #new-alliance,.view-only .delete-alliance,.view-only .edit-members{display:none}
+.view-only .rank-row{cursor:default}
+.view-only .members{margin-bottom:0}
+.view-only section{scroll-margin-top:90px}
+.view-only #rankings{top:90px;max-height:calc(100vh - 90px);scroll-margin-top:90px}
+.general{display:block;margin:22px 0 6px;font-weight:800}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.card-note{display:block;width:100%;margin-top:12px;padding:8px 10px;border:1px solid #1d2a2a40;border-radius:5px;background:#fff;color:var(--ink);font:inherit;font-size:.95rem;resize:none;overflow:hidden}
+.card-note::placeholder{color:var(--soft);opacity:1}
+.card-note:focus-visible{outline:2px solid #12383a;outline-offset:1px}
+footer{text-align:center;padding:0 24px 40px;color:var(--soft);font-size:.88rem}
+@media(max-width:960px){#shared-banner{position:static}.view-only section,.view-only #rankings{scroll-margin-top:0}.layout{grid-template-columns:minmax(0,1fr)}#rankings,.view-only #rankings{position:static;max-height:none;overflow:visible;padding:0 24px 48px}}
+@media(max-width:520px){.grid{grid-template-columns:1fr 1fr;gap:12px}main,#rankings{padding-inline:14px}.info{padding:10px 12px 14px}}
+</style>
+</head>
+<body>
+<header class="top"><div>
+  <div class="picker-bar">
+    <label for="season">Season</label>
+    <select id="season" autocomplete="off"></select>
+  </div>
+  <h1></h1>
+  <p id="summary"></p>
+  <p id="details"></p>
+  <nav aria-label="On this page"></nav>
+</div></header>
+<div id="shared-banner" hidden><div>
+  <div class="shared-words"><strong id="shared-title"></strong> <span id="shared-text" role="status"></span></div>
+  <button type="button" id="import"></button>
+  <div id="import-ask" hidden>
+    <p id="import-question"></p>
+    <button type="button" id="import-confirm">Replace my list</button>
+    <button type="button" class="plain" id="import-cancel">Cancel</button>
+  </div>
+  <a id="own-list">Open my own list</a>
+</div></div>
+<div class="layout">
+<main></main>
+<aside id="rankings" aria-label="Rankings and alliances">
+  <div class="views">
+    <button type="button" data-view="ranking-view" aria-pressed="true">My rankings</button>
+    <button type="button" data-view="alliance-view" aria-pressed="false">Alliances</button>
+  </div>
+  <div class="status-row">
+    <p class="hint" id="save-status" role="status">Saved in this browser</p>
+    <button type="button" id="share">Share</button>
+  </div>
+  <div class="view" id="ranking-view">
+  <h2 class="sr">My rankings</h2>
+  <div class="export">
+    <button type="button" id="export-png">Export PNG</button>
+    <label><input type="checkbox" id="export-notes" autocomplete="off"> Include my notes</label>
+    <span id="export-status" role="status"></span>
+  </div>
+  <ol id="ranking"></ol>
+  <p id="rank-live" class="sr" aria-live="polite"></p>
+  <label class="general" for="general-notes">General notes</label>
+  <textarea id="general-notes" rows="7" placeholder="Alliances, predictions, episode notes"></textarea>
+  </div>
+  <div class="view" id="alliance-view" hidden>
+    <h2 class="sr">Alliances</h2>
+    <button type="button" id="new-alliance">New alliance</button>
+    <p id="undo" role="status"></p>
+    <ul id="alliances"></ul>
+  </div>
+</aside>
+</div>
+<footer></footer>
+<dialog id="share-dialog" aria-labelledby="share-h">
+  <h2 id="share-h">Share my list</h2>
+  <p>The link holds a copy of your list as it is now. People who open it can view it, but cannot change yours.</p>
+  <fieldset>
+    <legend>Include</legend>
+    <label><input type="checkbox" checked disabled> Order</label>
+    <label><input type="checkbox" id="share-notes" checked autocomplete="off"> Notes</label>
+    <label><input type="checkbox" id="share-alliances" checked autocomplete="off"> Alliances</label>
+  </fieldset>
+  <div id="share-file">
+    <label for="share-address">Web address of this page</label>
+    <input type="url" id="share-address" placeholder="https://" autocomplete="off">
+    <p class="hint">This page is open from a file, so its link works only on this computer. Put the page on a website, then enter that address here.</p>
+  </div>
+  <label for="share-link">Link</label>
+  <div class="link-row"><input id="share-link" readonly><button type="button" id="copy-link">Copy link</button></div>
+  <p class="hint" id="copy-status" role="status"></p>
+  <canvas id="qr" role="img" aria-label="QR code for the link" hidden></canvas>
+  <p class="hint" id="qr-message"></p>
+  <button type="button" class="plain" id="share-close">Close</button>
+</dialog>
+<noscript>This page needs JavaScript.</noscript>
+<!-- One page serves every season: index.html?season=51. Data is in seasons/<number>/. -->
+<script src="seasons/index.js"></script>
+<script src="share-code.js"></script>
+<script src="season.js"></script>
+</body>
+</html>
