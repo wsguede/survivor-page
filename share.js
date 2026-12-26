@@ -61,7 +61,7 @@
 
   const dialog = $('#share-dialog'), linkBox = $('#share-link'), address = $('#share-address'), qr = $('#qr');
   const fromFile = location.protocol === 'file:';
-  let latest = 0;
+  let latest = 0, updating;
 
   function pageAddress() {
     if (!fromFile) return { url: new URL(location.pathname, location.href), online: true };
@@ -78,6 +78,7 @@
     code.make();
     const cells = code.getModuleCount(), margin = 4, scale = 6;
     qr.width = qr.height = (cells + margin * 2) * scale;
+    qr.cellSize = scale;
     const ctx = qr.getContext('2d');
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, qr.width, qr.height);
@@ -89,7 +90,11 @@
     }
   }
 
-  async function update() {
+  // Export waits for this, so the picture never holds a QR code for earlier choices.
+  window.currentQr = async () => { await updating; return qr.hidden ? null : qr; };
+  const update = () => (updating = refresh());
+
+  async function refresh() {
     const turn = ++latest;
     const { order, notes, general, alliances } = Rankings.current();
     const list = { season: SEASON.number, order };
@@ -109,6 +114,7 @@
     const fits = url.href.length <= QR_LIMIT;
     qr.hidden = !online || !fits;
     if (!qr.hidden) drawQr(url.href);
+    $('#export-qr').disabled = qr.hidden;
     $('#qr-message').textContent = !online ? 'Enter a web address above to get a QR code. Phones cannot open a file on this computer.'
       : fits ? 'Scan with a phone camera to open this list.'
         : 'There is too much text for a QR code. Use the link, or leave out your notes.';
@@ -118,6 +124,7 @@
     try { address.value ||= localStorage.getItem(ADDRESS_KEY) ?? ''; } catch { /* storage blocked */ }
     $('#share-file').hidden = !fromFile;
     linkBox.value = '';
+    $('#export-status').textContent = '';
     dialog.showModal();
     update();
   });

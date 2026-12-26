@@ -3,9 +3,14 @@
   const FONT = '"Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif';
   const WIDTH = 720, PAD = 32, HEADER = 128, ROW = 60, GAP = 8, LINE = 22;
   const TOP = 6, TOP_SPACE = 24;
+  const CHIP = 24, CHIP_LINE = 30, CHIP_FONT = `700 14px ${FONT}`;
+  const QR_SIZE = 360, QR_SPACE = QR_SIZE + 56;
   const TEXT_X = PAD + 124, TEXT_WIDTH = WIDTH - PAD - 20 - TEXT_X;
   const button = document.querySelector('#export-png');
-  const withNotes = document.querySelector('#export-notes');
+  // The link and the picture share one set of choices.
+  const withNotes = document.querySelector('#share-notes');
+  const withAlliances = document.querySelector('#share-alliances');
+  const withQr = document.querySelector('#export-qr');
   const status = document.querySelector('#export-status');
   const css = getComputedStyle(document.documentElement);
   const color = name => css.getPropertyValue(name).trim();
@@ -30,6 +35,25 @@
     return lines;
   }
 
+  // Places a player's alliance names in lines that fit, and shortens long names.
+  function placeChips(ctx, alliances) {
+    ctx.font = CHIP_FONT;
+    let x = 0, line = 0;
+    return alliances.map(({ name, color: index }) => {
+      let text = name.trim() || 'Unnamed alliance';
+      if (ctx.measureText(text).width > TEXT_WIDTH - 18) {
+        const chars = [...text];
+        while (ctx.measureText(`${chars.join('')}…`).width > TEXT_WIDTH - 18) chars.pop();
+        text = `${chars.join('')}…`;
+      }
+      const width = ctx.measureText(text).width + 18;
+      if (x && x + width > TEXT_WIDTH) { x = 0; line++; }
+      const chip = { text, width, x, line, fill: window.Rankings.colors[index] };
+      x += width + 6;
+      return chip;
+    });
+  }
+
   // The photo copies are large, so they load only when needed.
   function loadThumbs() {
     if (window.THUMBS) return null;
@@ -49,28 +73,34 @@
     return img;
   }
 
-  async function draw(includeNotes) {
+  async function draw({ includeNotes, includeAlliances, qr }) {
     await loadThumbs();
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     const noteFont = `400 16px ${FONT}`;
-    ctx.font = noteFont;
+    const alliances = includeAlliances ? window.Rankings.current().alliances : [];
 
     const rows = await Promise.all([...document.querySelectorAll('#ranking > li')].map(async li => {
       const note = includeNotes ? li.querySelector('textarea').value : '';
+      const chips = placeChips(ctx, alliances.filter(a => a.members.includes(li.dataset.id)));
+      const chipSpace = chips.length ? (chips.at(-1).line + 1) * CHIP_LINE : 0;
+      ctx.font = noteFont;
       const lines = note.trim() ? wrap(ctx, note, TEXT_WIDTH) : [];
       return {
         name: li.querySelector('strong').textContent,
         buff: getComputedStyle(li).getPropertyValue('--buff').trim(),
         img: await photo(li.dataset.id),
+        chips,
+        chipSpace,
         lines,
-        height: ROW + (lines.length ? lines.length * LINE + 8 : 0),
+        height: ROW + chipSpace + (chips.length && !lines.length ? 4 : 0) + (lines.length ? lines.length * LINE + 8 : 0),
       };
     }));
     const text = includeNotes ? document.querySelector('#general-notes').value : '';
+    ctx.font = noteFont;
     const general = text.trim() ? wrap(ctx, text, WIDTH - PAD * 2) : [];
     const height = HEADER + 24 + rows.reduce((sum, row) => sum + row.height + GAP, 0) + TOP_SPACE
-      + (general.length ? 56 + general.length * LINE : 0) + 24;
+      + (general.length ? 56 + general.length * LINE : 0) + (qr ? QR_SPACE : 0) + 24;
 
     // Double size for sharp text, reduced if the picture would pass browser canvas limits.
     const scale = Math.min(2, 16000 / height, Math.sqrt(16e6 / (WIDTH * height)));
@@ -117,7 +147,15 @@
       ctx.restore();
 
       write(row.name, TEXT_X, y + 37, `700 20px ${FONT}`, color('--ink'));
-      row.lines.forEach((line, n) => write(line, TEXT_X, y + ROW + 12 + n * LINE, noteFont, color('--soft')));
+      for (const chip of row.chips) {
+        const chipTop = y + ROW - 4 + chip.line * CHIP_LINE;
+        ctx.fillStyle = chip.fill;
+        ctx.beginPath();
+        ctx.roundRect(TEXT_X + chip.x, chipTop, chip.width, CHIP, 5);
+        ctx.fill();
+        write(chip.text, TEXT_X + chip.x + 9, chipTop + 17, CHIP_FONT, '#fff');
+      }
+      row.lines.forEach((line, n) => write(line, TEXT_X, y + ROW + row.chipSpace + 12 + n * LINE, noteFont, color('--soft')));
       y += row.height + GAP;
 
       if (i + 1 === TOP) {
@@ -130,6 +168,18 @@
     if (general.length) {
       write('General notes', PAD, y + 32, `800 20px ${FONT}`, color('--ink'));
       general.forEach((line, n) => write(line, PAD, y + 62 + n * LINE, noteFont, color('--ink')));
+      y += 56 + general.length * LINE;
+    }
+
+    if (qr) {
+      ctx.textAlign = 'center';
+      write('Scan to open this list', WIDTH / 2, y + 32, `800 18px ${FONT}`, color('--ink'));
+      // Whole pixels for each square keep the code sharp enough to scan.
+      const cells = qr.width / qr.cellSize;
+      const side = Math.max(1, Math.floor(QR_SIZE * scale / cells)) * cells;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(qr, Math.round((canvas.width - side) / 2), Math.round((y + 48) * scale), side, side);
     }
     return canvas;
   }
@@ -138,7 +188,11 @@
     button.disabled = true;
     status.textContent = '';
     try {
-      const canvas = await draw(withNotes.checked);
+      const canvas = await draw({
+        includeNotes: withNotes.checked,
+        includeAlliances: withAlliances.checked,
+        qr: withQr.checked ? await window.currentQr() : null,
+      });
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
       if (!blob) throw new Error('the picture is too large');
       const link = document.createElement('a');
