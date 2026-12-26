@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nextTag, releaseNotes } from '../tools/release.mjs';
+import { nextTag, releaseNotes, versionName } from '../tools/release.mjs';
 
 test('tags are the UTC date plus a counter for that day', () => {
   const day = new Date('2027-01-05T23:30:00Z');
@@ -24,4 +24,12 @@ test('notes group commits by type and keep the ones that do not fit', () => {
     '## Other', '', '- Something else (ddddddd)', '',
     '[All changes](https://github.com/me/site/compare/v1...v2)', ''].join('\n'));
   assert.match(releaseNotes([{ sha: 'a', subject: 'feat: x' }], { repo: 'me/site', to: 'v1' }), /commits\/v1/);
+});
+
+test('a build of main is named after its release, and any other build after its commit', () => {
+  const now = new Date('2027-01-05T12:00:00Z'), sha = 'abcdef1234567890', tags = ['v2027.01.05.1'];
+  assert.equal(versionName({ ref: 'refs/heads/main', sha, tags, tagsHere: [], now }), 'v2027.01.05.2');
+  assert.equal(versionName({ ref: 'refs/heads/main', sha, tags, tagsHere: ['v2027.01.05.1'], now }), 'v2027.01.05.1', 'running a release again keeps its name');
+  assert.equal(versionName({ ref: 'refs/pull/7/merge', sha, pr: '7', tags, tagsHere: [], now }), 'preview of #7 (abcdef1)');
+  assert.equal(versionName({ ref: 'refs/heads/other', sha, tags, tagsHere: [], now }), 'preview (abcdef1)');
 });

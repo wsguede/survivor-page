@@ -106,7 +106,7 @@ function groupSeasons(seasons, today) {
         el('p', { textContent: 'The cast has not been announced, or has not been added to this page. Rankings, notes and alliances will open here once it is.' })));
       return;
     }
-    document.querySelector('footer').textContent = season.credit;
+    document.querySelector('#credit').textContent = season.credit;
     const jumps = [];
     for (const tribe of season.tribes) {
       const id = `tribe-${tribe.id}`;
@@ -126,6 +126,7 @@ function groupSeasons(seasons, today) {
   }
 
   buildPicker();
+  document.querySelector('#version').textContent = `Version: ${document.querySelector('meta[name="version"]').content}`;
   // The page's load event waits for these scripts.
   const data = el('script', { src: `${folder}/cast.js` });
   data.onerror = () => {

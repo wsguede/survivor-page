@@ -122,6 +122,7 @@ Commit subjects become the release notes, so write them for someone who uses the
 - All pull requests share one preview, named `survivor-dev`, on the same Cloudflare Worker as the live site. It shows the newest build. A build of `main` deletes it, and it stays gone until a pull request is next built. To bring back the preview of another open pull request, run its workflow again.
 - Preview and live site save lists separately, because they have different addresses.
 - Releases use [CalVer](https://calver.org): `vYYYY.MM.DD.N`, where `N` counts the releases on that UTC day. Do not create tags by hand.
+- The bottom of every page shows the version of its build: the release on the live site, or the pull request and commit on the preview. The build job picks it, and the release job reuses it.
 - Deploys need the repository secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`.
 
 ## Adding a season

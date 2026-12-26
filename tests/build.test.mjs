@@ -10,7 +10,8 @@ test('the build holds the whole site and nothing else', () => {
   const root = fileURLToPath(new URL('../', import.meta.url));
   const out = join(mkdtempSync(join(tmpdir(), 'survivor-build-')), 'dist');
   try {
-    execFileSync(process.execPath, [join(root, 'tools/build.mjs'), out]);
+    execFileSync(process.execPath, [join(root, 'tools/build.mjs'), out], { env: { ...process.env, SITE_VERSION: 'v2027.01.05.1 "<b>&' } });
+    assert.ok(readFileSync(join(out, 'index.html'), 'utf8').includes('<meta name="version" content="v2027.01.05.1 &quot;&lt;b>&amp;">'));
     assert.deepEqual(readdirSync(out).sort(), ['_headers', 'export.js', 'index.html', 'qrcode.js', 'rankings.js', 'robots.txt', 'season.js', 'seasons', 'share-code.js', 'share.js']);
     const files = dir => readdirSync(dir, { recursive: true }).filter(f => !f.endsWith('.DS_Store')).sort();
     assert.deepEqual(files(join(out, 'seasons')), files(join(root, 'seasons')));

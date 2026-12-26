@@ -335,6 +335,15 @@ test('every season page builds, with all photos', { timeout: 60000 }, async () =
   }
 });
 
+test('every page ends with its version', opts, async () => {
+  const version = await js(`document.querySelector('meta[name="version"]').content`);
+  for (const season of [51, 52, 1]) {
+    await openSeason(season);
+    assert.equal(await js(`document.querySelector('footer #version').textContent`), `Version: ${version}`);
+  }
+  assert.match(await js(`document.querySelector('footer').innerText`), /Photos/);
+});
+
 test('each season keeps its own rankings and notes', opts, async () => {
   await type('.card[data-player="devin-way"] textarea', 'Season 51 note');
   await openSeason(1);
