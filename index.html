@@ -73,7 +73,8 @@ nav .jump{background:#fbf5e6;color:#12383a}
 .export button:hover,#new-alliance:hover,#share:hover,#copy-link:hover{background:#1d5154}
 .export button:disabled{opacity:.6;cursor:default}
 .export label{display:flex;align-items:center;gap:7px;cursor:pointer}
-.export input{width:17px;height:17px;accent-color:#12383a}
+.export label:has(:disabled){opacity:.6;cursor:default}
+#share-dialog h3{font-size:1rem;font-weight:800;margin:18px 0 6px}
 #export-status{color:var(--soft);font-size:.92rem}
 .ally-chips{display:flex;flex-wrap:wrap;gap:5px}
 .ally-chips:not(:empty){margin-top:10px}
@@ -169,11 +170,6 @@ footer{text-align:center;padding:0 24px 40px;color:var(--soft);font-size:.88rem}
   </div>
   <div class="view" id="ranking-view">
   <h2 class="sr">My rankings</h2>
-  <div class="export">
-    <button type="button" id="export-png">Export PNG</button>
-    <label><input type="checkbox" id="export-notes" autocomplete="off"> Include my notes</label>
-    <span id="export-status" role="status"></span>
-  </div>
   <ol id="ranking"></ol>
   <p id="rank-live" class="sr" aria-live="polite"></p>
   <label class="general" for="general-notes">General notes</label>
@@ -190,7 +186,7 @@ footer{text-align:center;padding:0 24px 40px;color:var(--soft);font-size:.88rem}
 <footer></footer>
 <dialog id="share-dialog" aria-labelledby="share-h">
   <h2 id="share-h">Share my list</h2>
-  <p>The link holds a copy of your list as it is now. People who open it can view it, but cannot change yours.</p>
+  <p>Send a link or a picture of your list as it is now. People who open the link can view your list, but cannot change it.</p>
   <fieldset>
     <legend>Include</legend>
     <label><input type="checkbox" checked disabled> Order</label>
@@ -207,6 +203,12 @@ footer{text-align:center;padding:0 24px 40px;color:var(--soft);font-size:.88rem}
   <p class="hint" id="copy-status" role="status"></p>
   <canvas id="qr" role="img" aria-label="QR code for the link" hidden></canvas>
   <p class="hint" id="qr-message"></p>
+  <h3>Picture</h3>
+  <div class="export">
+    <button type="button" id="export-png">Export PNG</button>
+    <label><input type="checkbox" id="export-qr" autocomplete="off"> Include QR code</label>
+    <span id="export-status" role="status"></span>
+  </div>
   <button type="button" class="plain" id="share-close">Close</button>
 </dialog>
 <noscript>This page needs JavaScript.</noscript>

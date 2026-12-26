@@ -4,9 +4,15 @@
   "name": "survivor-page",
   "compatibility_date": "2026-12-01",
   // Cloudflare creates the DNS record and certificate for this address on deploy.
-  "routes": [{ "pattern": "survivor.wsguede.com", "custom_domain": true }],
+  "routes": [
+    { "pattern": "survivor.wsguede.com", "custom_domain": true },
+    // Previews only. Cloudflare puts the preview name in front of this domain, so the
+    // preview named "survivor-dev" is at survivor-dev.wsguede.com.
+    { "pattern": "wsguede.com", "custom_domain": true, "enabled": false, "previews_enabled": true }
+  ],
   // One address only: each address would keep its own saved lists.
   "workers_dev": false,
   "preview_urls": false,
+  "previews": {},
   "assets": { "directory": "./dist" }
 }

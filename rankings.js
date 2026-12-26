@@ -393,6 +393,6 @@
   render();
   if (viewOnly) status.textContent = 'View only';
 
-  // Used by share.js.
-  window.Rankings = { key: KEY, current: () => state, saved: readSaved };
+  // Used by share.js and export.js.
+  window.Rankings = { key: KEY, colors: COLORS, current: () => state, saved: readSaved };
 })();
