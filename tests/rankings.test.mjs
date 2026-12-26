@@ -451,6 +451,14 @@ test('seasons are grouped as upcoming, current and past by date', opts, async ()
   assert.deepEqual((await group('2027-02-24')).Current, [52]);
 });
 
+test('every season in the picker reads as number, then name', opts, async () => {
+  const labels = await js(`Object.fromEntries([...document.querySelectorAll('#season option')].map(o => [o.value, o.textContent]))`);
+  for (const [number, label] of Object.entries(labels)) assert.match(label, new RegExp(`^${number}: \\S`));
+  assert.equal(labels[20], '20: Heroes vs. Villains');
+  assert.equal(labels[41], '41: Survivor 41', 'a season without its own name uses its title');
+  assert.equal(labels[50], '50: In the Hands of the Fans');
+});
+
 test('the season picker opens another season', opts, async () => {
   assert.equal(await js(`document.querySelector('#season').value`), '51');
   assert.equal(await js(`document.querySelectorAll('#season option').length`), readData('index.js').SEASONS.length);

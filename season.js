@@ -40,7 +40,7 @@ function groupSeasons(seasons, today) {
   }
 
   const day = date => new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-  const shortTitle = title => title.replace(/^Survivor: /, '');
+  const shortTitle = title => title.replace(/^Survivor(?: \d+)?: /, '');
 
   // Black or white text, whichever reads better on a tribe's color.
   function textOn(color) {
@@ -61,7 +61,7 @@ function groupSeasons(seasons, today) {
     for (const [label, seasons] of Object.entries(groups)) {
       if (!seasons.length) continue;
       select.append(el('optgroup', { label }, ...seasons.map(s =>
-        el('option', { value: s.number, textContent: s.number <= 40 ? `${s.number}: ${shortTitle(s.title)}` : s.title }))));
+        el('option', { value: s.number, textContent: `${s.number}: ${shortTitle(s.title)}` }))));
     }
     select.value = chosen.number;
     select.addEventListener('change', () => { location.href = `?season=${select.value}`; });
