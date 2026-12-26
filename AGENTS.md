@@ -3,7 +3,7 @@
 A static website for following *Survivor*. Each season has a page with the cast by starting tribe. Visitors rank players, write notes, track alliances, export a picture, and share their list.
 
 - **Live site:** <https://survivor.wsguede.com>
-- **Preview of the newest pull request:** <https://dev-survivor-page.wsguede.workers.dev>
+- **Preview of the newest pull request:** <https://survivor-dev.wsguede.com>
 
 There is no framework, package manager, server code or database. The browser loads plain HTML, CSS and JavaScript.
 
@@ -119,7 +119,7 @@ Commit subjects become the release notes, so write them for someone who uses the
 | Pull request | Build, test, then deploy to the preview site |
 | Push to `main` | Build, test, deploy to the live site, delete the preview, create a release |
 
-- All pull requests share one preview, named `dev`, on the same Cloudflare Worker as the live site. It shows the newest build. A build of `main` deletes it, and it stays gone until a pull request is next built. To bring back the preview of another open pull request, run its workflow again.
+- All pull requests share one preview, named `survivor-dev`, on the same Cloudflare Worker as the live site. It shows the newest build. A build of `main` deletes it, and it stays gone until a pull request is next built. To bring back the preview of another open pull request, run its workflow again.
 - Preview and live site save lists separately, because they have different addresses.
 - Releases use [CalVer](https://calver.org): `vYYYY.MM.DD.N`, where `N` counts the releases on that UTC day. Do not create tags by hand.
 - Deploys need the repository secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`.
