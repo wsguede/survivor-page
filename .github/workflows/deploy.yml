@@ -50,7 +50,7 @@ jobs:
       group: preview
     environment:
       name: preview
-      url: ${{ steps.preview.outputs.url }}
+      url: https://survivor-dev.wsguede.com
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -68,25 +68,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.pull_request.number }}
       - name: Deploy
-        id: preview
         if: steps.pr.outputs.state == 'OPEN'
         run: |
-          npx --yes wrangler@4.177.0 preview --name dev --json > preview.json || { cat preview.json; exit 1; }
-          url=$(jq -r '.preview.urls[0] // empty' preview.json)
-          if [ -z "$url" ]; then
-            echo "::error::Preview URLs are off. Turn on Preview for the Worker URL in the Cloudflare Domains tab."
+          npx --yes wrangler@4.177.0 preview --name survivor-dev --json > preview.json || { cat preview.json; exit 1; }
+          jq -r '.preview.urls[]?' preview.json
+          if ! jq -e --arg url "$URL" '.preview.urls // [] | index($url)' preview.json > /dev/null; then
+            echo "::error::The preview is not at $URL. In the Cloudflare Domains tab, add wsguede.com for Preview only."
             exit 1
           fi
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-          echo "Preview: $url" | tee -a "$GITHUB_STEP_SUMMARY"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          URL: https://survivor-dev.wsguede.com
       - name: Wait until the preview answers
         if: steps.pr.outputs.state == 'OPEN'
         run: curl --fail --silent --show-error --output /dev/null --retry 30 --retry-delay 10 --retry-all-errors "$URL"
         env:
-          URL: ${{ steps.preview.outputs.url }}
+          URL: https://survivor-dev.wsguede.com
 
   deploy:
     name: Deploy to Cloudflare
@@ -132,7 +130,7 @@ jobs:
       - name: Delete the preview
         # Fails when there is no preview to delete, so the next step decides.
         continue-on-error: true
-        run: npx --yes wrangler@4.177.0 preview delete --name dev --skip-confirmation
+        run: npx --yes wrangler@4.177.0 preview delete --name survivor-dev --skip-confirmation
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -141,13 +139,13 @@ jobs:
           for attempt in $(seq 12); do
             status=$(curl --silent --output /dev/null --write-out '%{http_code}' "$URL" || true)
             echo "Attempt $attempt: HTTP $status"
-            if [ "$status" = 404 ]; then exit 0; fi
+            if [ "$status" != 200 ]; then exit 0; fi
             sleep 10
           done
           echo "The preview still answers"
           exit 1
         env:
-          URL: https://dev-survivor-page.wsguede.workers.dev/
+          URL: https://survivor-dev.wsguede.com
 
   release:
     name: Create release
